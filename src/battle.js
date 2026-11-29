@@ -13,12 +13,14 @@ B.start = async function (groupId, o) {
   const scene = (G.D.bossScenes || {})[groupId];
   if (scene && !G.flag('bs.' + groupId) && !G.auto) { G.setFlag('bs.' + groupId); await G.run(scene, {}); }
   const snap = JSON.stringify(G.S);
+  B.firstTry = true;
   for (;;) {
-    const res = await B.run(grp, o);
+    const res = await B.run(grp, o); B.firstTry = false;
     if (res !== 'lose') return res;
     G.S = JSON.parse(snap);
     if (G.auto) return 'lose';
     if (grp.retryOnly) { o = Object.assign({}, o, { noGuide: true }); await UI.say(null, grp.retryText || 'Back on your feet. Again!'); continue; }
+    if (B.table && B.table.speak) { B.table.reactTo('cruel'); await B.table.speak(B.table.lostLine()); }   // the DM, before the choice
     const pick = await UI.choice(null, 'The party has fallen.', ['Try the fight again', 'Retreat to your last rest']);
     if (pick === 0) continue;
     G.S.gold = Math.floor(G.S.gold * 0.9); G.healAll();
@@ -124,6 +126,7 @@ B.run = async function (grp, o) {
   G.audio.music(G.D.battleMusic ? G.D.battleMusic(B.boss, B.gid, grp) : grp.music || (B.boss ? 'boss' : 'battle'));
   await UI.fade(false, 170);
   await B.msg(grp.intro || B.introText());
+  if (B.firstTry && B.table && B.table.opener) await B.table.opener();   // at a chapter boss, the DM has a word (not again on a retry)
   { const wx = B.weather && B.weather(); if (wx && !G.flag('wx.' + wx)) { G.setFlag('wx.' + wx); await B.msg(B.WEATHER_TEXT[wx]); } }   // the first fight in each weather says what it does
   if (B.auraText) { B.refresh(); await B.msg(B.auraText); }
   if (B.c.some(c => c.side === 0 && !c.down && B.perk(c, 'lantern'))) {
@@ -260,6 +263,7 @@ B.victory = async function (grp) {
   const pr = G.xpProgress();
   const where = (!xp ? '' : pr.capped ? 'Level ' + G.S.level + '.' : pr.pct + '% of the way to level ' + pr.next + '.') + (share < 1 && xp ? ' An easy fight for the party now: ' + (share >= 0.5 ? 'half' : share >= 0.25 ? 'a quarter of the' : 'little') + ' experience.' : '');
   const sub = [where, got.length ? 'Found: ' + got.join(', ') + '.' : ''].filter(Boolean).join(' ');
+  if (B.table) await B.table.won();
   await B.msg('Victory!' + (parts.length ? ' ' + parts.join(', ') + '.' : ''), sub || null, true);
   for (const id of sp.rare) {
     const it = G.D.items[id], who = (it.for || []).map(h => G.D.classes[h].name).join(', ');

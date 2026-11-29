@@ -771,6 +771,7 @@
     const da = o.gone && o.downT ? G.time - o.downT : 0, dk = o.death || 'fall';
     if (o.gone) alpha = Math.max(0, 1 - Math.max(0, da - (dk === 'fall' ? 250 : dk === 'stone' ? 120 : 0)) / (dk === 'spirit' ? 700 : dk === 'flee' ? 700 : 480));
     if (B.has(o, 'hidden')) alpha *= 0.45;
+    if (B.seeThru && B.seeThru.has(o)) alpha *= 0.4;          // in front of the piece you point at
     if (o.fx && o.fx.k === 'enter' && G.time - o.fx.t < 520) alpha *= (G.time - o.fx.t) / 520;
     // a soft shadow under the base
     if (!o.down) { const sg = c.createRadialGradient(o.px, o.py + 1, 1, o.px, o.py + 1, 10 * sz); sg.addColorStop(0, 'rgba(0,0,0,' + (0.42 * alpha) + ')'); sg.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = sg; c.beginPath(); c.ellipse(o.px + 1, o.py + 1, 10 * sz, 4 * sz, 0, 0, 7); c.fill(); }

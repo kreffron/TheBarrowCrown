@@ -80,6 +80,7 @@ html, body { margin: 0; height: 100%; background: #07060b; color: #f4f1e6; overf
 .ps em.b { background: #6a2a70; }
 .bcmd { left: 3rem; bottom: 47rem; width: 80rem; }
 .bsub { right: 3rem; bottom: 47rem; width: 176rem; max-height: 150rem; z-index: 4; }
+.cmdR .bcmd { left: auto; right: 3rem; } .cmdR .bsub { right: auto; left: 3rem; }   /* the hero is on the left: menus swap sides */
 
 /* field menu */
 .shade { position: absolute; inset: 0; background: rgba(7, 6, 11, .78); }

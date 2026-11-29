@@ -180,6 +180,13 @@
   };
 
   /* ---------- deployment ---------- */
+  // The command list opens on whichever side of the screen has fewer pieces under it (on a tie, away from the hero
+  // whose turn it is), so it covers as little of the fight as it can; the skill and item lists open on the other side (class cmdR on #ui swaps the two).
+  B.menuSide = function (c) { const ui = document.body; if (!ui || !B.cam || c.px == null) return;
+    const sx = o => (o.px - B.cam.x) * B.cam.z + 160, sy = o => (o.py - 12 * B.pieceSize(o) - B.cam.y) * B.cam.z + 120;
+    const under = (x0, x1) => B.c.filter(o => !o.gone && o.px != null && sx(o) > x0 && sx(o) < x1 && sy(o) > 85 && sy(o) < 200).reduce((n, o) => n + (o.side === 1 ? 2 : 1), 0);   // pieces where each list would sit; foes count double, as they are what you aim at
+    const L = under(0, 88), R = under(232, 320), right = L !== R ? L > R : sx(c) < 140;
+    ui.classList.toggle('cmdR', right); };
   B.setSize(12);
   const HERO_AT = { runa: [3, 4], dask: [3, 7], maren: [1, 5], finch: [1, 8] };
   B.movOf = function (u) {
@@ -690,6 +697,7 @@
       const start = !acted && canShoot && (c.shot.prefer || !canHit) ? iv('shot') : !acted && canHit ? 0 : !moved ? iv('move') : items.length - 1;
       B.setLog(c.name + "'s turn." + (moved ? '' : ' Move ' + c.mov + '.'), B.statusLine(c) || 'Move and act once each, in either order.');
       B.ui = { show: !moved ? B.reach(c, Math.max(1, c.mov - (B.has(c, 'weak') ? 1 : 0))) : null, unit: c };
+      B.menuSide(c);
       const cmd = await UI.menu({ cls: 'bcmd', title: c.name, cancel: false, start, items });
       if (cmd === 'auto' || B.autoOn) return await B.aiTurn(c);   // auto-battle took over
       B.ui = null;
@@ -751,6 +759,7 @@
     const A = G.D.abilities, CMDS = ['attack', 'ab', 'item', 'move', 'defend', 'end'], LABELS = ['Attack', 'Skills', 'Items', 'Move', 'Defend', 'End turn'];
     for (;;) {
       B.setLog(step.text, step.sub, true);
+      B.menuSide(c);
       const cmd = await UI.menu({ cls: 'bcmd', title: c.name, cancel: false, start: CMDS.indexOf(step.cmd), items: CMDS.map((v, i) => ({ label: LABELS[i], value: v, disabled: v !== step.cmd })) });
       let ab = null;
       if (cmd === 'ab') {

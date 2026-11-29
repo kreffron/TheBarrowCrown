@@ -88,6 +88,7 @@ html, body { margin: 0; height: 100%; background: #07060b; color: #f4f1e6; overf
 .ps em.b { background: #6a2a70; }
 .bcmd { left: 3rem; bottom: 47rem; width: 80rem; }
 .bsub { right: 3rem; bottom: 47rem; width: 176rem; max-height: 150rem; z-index: 4; }
+.cmdR .bcmd { left: auto; right: 3rem; } .cmdR .bsub { right: auto; left: 3rem; }   /* the hero is on the left: menus swap sides */
 
 /* field menu */
 .shade { position: absolute; inset: 0; background: rgba(7, 6, 11, .78); }
@@ -3346,12 +3347,14 @@ B.start = async function (groupId, o) {
   const scene = (G.D.bossScenes || {})[groupId];
   if (scene && !G.flag('bs.' + groupId) && !G.auto) { G.setFlag('bs.' + groupId); await G.run(scene, {}); }
   const snap = JSON.stringify(G.S);
+  B.firstTry = true;
   for (;;) {
-    const res = await B.run(grp, o);
+    const res = await B.run(grp, o); B.firstTry = false;
     if (res !== 'lose') return res;
     G.S = JSON.parse(snap);
     if (G.auto) return 'lose';
     if (grp.retryOnly) { o = Object.assign({}, o, { noGuide: true }); await UI.say(null, grp.retryText || 'Back on your feet. Again!'); continue; }
+    if (B.table && B.table.speak) { B.table.reactTo('cruel'); await B.table.speak(B.table.lostLine()); }   // the DM, before the choice
     const pick = await UI.choice(null, 'The party has fallen.', ['Try the fight again', 'Retreat to your last rest']);
     if (pick === 0) continue;
     G.S.gold = Math.floor(G.S.gold * 0.9); G.healAll();
@@ -3457,6 +3460,7 @@ B.run = async function (grp, o) {
   G.audio.music(G.D.battleMusic ? G.D.battleMusic(B.boss, B.gid, grp) : grp.music || (B.boss ? 'boss' : 'battle'));
   await UI.fade(false, 170);
   await B.msg(grp.intro || B.introText());
+  if (B.firstTry && B.table && B.table.opener) await B.table.opener();   // at a chapter boss, the DM has a word (not again on a retry)
   { const wx = B.weather && B.weather(); if (wx && !G.flag('wx.' + wx)) { G.setFlag('wx.' + wx); await B.msg(B.WEATHER_TEXT[wx]); } }   // the first fight in each weather says what it does
   if (B.auraText) { B.refresh(); await B.msg(B.auraText); }
   if (B.c.some(c => c.side === 0 && !c.down && B.perk(c, 'lantern'))) {
@@ -3593,6 +3597,7 @@ B.victory = async function (grp) {
   const pr = G.xpProgress();
   const where = (!xp ? '' : pr.capped ? 'Level ' + G.S.level + '.' : pr.pct + '% of the way to level ' + pr.next + '.') + (share < 1 && xp ? ' An easy fight for the party now: ' + (share >= 0.5 ? 'half' : share >= 0.25 ? 'a quarter of the' : 'little') + ' experience.' : '');
   const sub = [where, got.length ? 'Found: ' + got.join(', ') + '.' : ''].filter(Boolean).join(' ');
+  if (B.table) await B.table.won();
   await B.msg('Victory!' + (parts.length ? ' ' + parts.join(', ') + '.' : ''), sub || null, true);
   for (const id of sp.rare) {
     const it = G.D.items[id], who = (it.for || []).map(h => G.D.classes[h].name).join(', ');
@@ -4374,6 +4379,13 @@ B.drawVfx = function (c) {
   };
 
   /* ---------- deployment ---------- */
+  // The command list opens on whichever side of the screen has fewer pieces under it (on a tie, away from the hero
+  // whose turn it is), so it covers as little of the fight as it can; the skill and item lists open on the other side (class cmdR on #ui swaps the two).
+  B.menuSide = function (c) { const ui = document.body; if (!ui || !B.cam || c.px == null) return;
+    const sx = o => (o.px - B.cam.x) * B.cam.z + 160, sy = o => (o.py - 12 * B.pieceSize(o) - B.cam.y) * B.cam.z + 120;
+    const under = (x0, x1) => B.c.filter(o => !o.gone && o.px != null && sx(o) > x0 && sx(o) < x1 && sy(o) > 85 && sy(o) < 200).reduce((n, o) => n + (o.side === 1 ? 2 : 1), 0);   // pieces where each list would sit; foes count double, as they are what you aim at
+    const L = under(0, 88), R = under(232, 320), right = L !== R ? L > R : sx(c) < 140;
+    ui.classList.toggle('cmdR', right); };
   B.setSize(12);
   const HERO_AT = { runa: [3, 4], dask: [3, 7], maren: [1, 5], finch: [1, 8] };
   B.movOf = function (u) {
@@ -4884,6 +4896,7 @@ B.drawVfx = function (c) {
       const start = !acted && canShoot && (c.shot.prefer || !canHit) ? iv('shot') : !acted && canHit ? 0 : !moved ? iv('move') : items.length - 1;
       B.setLog(c.name + "'s turn." + (moved ? '' : ' Move ' + c.mov + '.'), B.statusLine(c) || 'Move and act once each, in either order.');
       B.ui = { show: !moved ? B.reach(c, Math.max(1, c.mov - (B.has(c, 'weak') ? 1 : 0))) : null, unit: c };
+      B.menuSide(c);
       const cmd = await UI.menu({ cls: 'bcmd', title: c.name, cancel: false, start, items });
       if (cmd === 'auto' || B.autoOn) return await B.aiTurn(c);   // auto-battle took over
       B.ui = null;
@@ -4945,6 +4958,7 @@ B.drawVfx = function (c) {
     const A = G.D.abilities, CMDS = ['attack', 'ab', 'item', 'move', 'defend', 'end'], LABELS = ['Attack', 'Skills', 'Items', 'Move', 'Defend', 'End turn'];
     for (;;) {
       B.setLog(step.text, step.sub, true);
+      B.menuSide(c);
       const cmd = await UI.menu({ cls: 'bcmd', title: c.name, cancel: false, start: CMDS.indexOf(step.cmd), items: CMDS.map((v, i) => ({ label: LABELS[i], value: v, disabled: v !== step.cmd })) });
       let ab = null;
       if (cmd === 'ab') {
@@ -6921,6 +6935,7 @@ B.drawVfx = function (c) {
     const da = o.gone && o.downT ? G.time - o.downT : 0, dk = o.death || 'fall';
     if (o.gone) alpha = Math.max(0, 1 - Math.max(0, da - (dk === 'fall' ? 250 : dk === 'stone' ? 120 : 0)) / (dk === 'spirit' ? 700 : dk === 'flee' ? 700 : 480));
     if (B.has(o, 'hidden')) alpha *= 0.45;
+    if (B.seeThru && B.seeThru.has(o)) alpha *= 0.4;          // in front of the piece you point at
     if (o.fx && o.fx.k === 'enter' && G.time - o.fx.t < 520) alpha *= (G.time - o.fx.t) / 520;
     // a soft shadow under the base
     if (!o.down) { const sg = c.createRadialGradient(o.px, o.py + 1, 1, o.px, o.py + 1, 10 * sz); sg.addColorStop(0, 'rgba(0,0,0,' + (0.42 * alpha) + ')'); sg.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = sg; c.beginPath(); c.ellipse(o.px + 1, o.py + 1, 10 * sz, 4 * sz, 0, 0, 7); c.fill(); }
@@ -11504,12 +11519,17 @@ const Scenes = G.scenes = {};
       if (d <= bd) continue;
       if (inPoly(lx, ly, corners(x, y, h)) || (h && (inPoly(lx, ly, corners(x, y, h / 2)) || inPoly(lx, ly, corners(x, y, 0))))) { best = [x, y]; bd = d; }
     }
+    // pieces stand up off their squares: a point on a piece's body picks it. Where bodies overlap (a goblin behind a big
+    // boss), the piece whose body is centred nearest the point wins, not just the one in front
+    let pb = null, pd = 1e9;
     for (const o of B.c || []) {
       if (o.gone || o.px == null) continue;
-      const sz = B.pieceSize(o), d = depth(o.gx + 0.5, o.gy + 0.5) + 0.02;
-      if (d > bd && lx > o.px - 8 * sz && lx < o.px + 8 * sz && ly > o.py - (o.down ? 8 : 29) * sz && ly < o.py + 3) { best = [o.gx, o.gy]; bd = d; }
+      const sz = B.pieceSize(o), d = depth(o.gx + 0.5, o.gy + 0.5) + 0.02, top = o.py - (o.down ? 8 : 29) * sz;
+      if (!(d > bd && lx > o.px - 8 * sz && lx < o.px + 8 * sz && ly > top && ly < o.py + 3)) continue;
+      const dist = Math.hypot(lx - o.px, ly - (top + o.py) / 2) - d * 1e-3;   // in screen units, so a big piece does not swallow a small one
+      if (dist < pd) { pd = dist; pb = [o.gx, o.gy]; }
     }
-    return best;
+    return pb || best;
   };
 
   /* ---------- the ground, painted once per fight ---------- */
@@ -11720,6 +11740,11 @@ const Scenes = G.scenes = {};
       if (B.ter(x, y) === 'smoke') items.push({ d: d + 0.02, k: 'smoke', x, y });
       if (B.hangs && B.hangs.has(x + ',' + y)) items.push({ d: d + 0.03, k: 'hang', x, y, kind: B.hangs.get(x + ',' + y) });
     }
+    B.seeThru = null;
+    { const cur = (B.ui && B.ui.cur) || B.hoverCell, tg = cur && units.find(o => !o.gone && o.gx === cur.x && o.gy === cur.y && o.px != null);
+      if (tg) { const box = o => { const sz = B.pieceSize(o); return [o.px - 8 * sz, o.py - 29 * sz, o.px + 8 * sz, o.py + 3]; }, a = box(tg), dt = depth(tg.gx + 0.5, tg.gy + 0.5);
+        for (const o of units) { if (o === tg || o.gone || o.px == null || depth(o.gx + 0.5, o.gy + 0.5) <= dt) continue; const b = box(o);
+          if (b[0] < a[2] && b[2] > a[0] && b[1] < a[3] && b[3] > a[1]) (B.seeThru || (B.seeThru = new Set())).add(o); } } }
     for (const o of units) {
       let gx = o.gx, gy = o.gy;
       if (o.anim) { const a = (t - o.anim.t0) / o.anim.per, p = o.anim.path, i = Math.min(p.length - 1, Math.floor(a)), f = Math.min(1, a - i); if (i >= p.length - 1) [gx, gy] = p[p.length - 1]; else { gx = p[i][0] + (p[i + 1][0] - p[i][0]) * f; gy = p[i][1] + (p[i + 1][1] - p[i][1]) * f; } }
@@ -11832,7 +11857,7 @@ const Scenes = G.scenes = {};
 
   /* ---------- the Dungeon Master ---------- */
   // what he reacts to: T.react = { kind, t0 } for a moment; T.lean eases toward 1 while the party is nearly beaten
-  const REACT = { cruel: 1700, wow: 1300, flare: 1800 };
+  const REACT = { cruel: 1700, wow: 1300, flare: 1800, sour: 2600 };
   T.reactTo = kind => { if (T.dmOn()) T.react = { kind, t0: G.time }; };
   function watch() {
     const party = B.c.filter(x => x.side === 0 && !x.guest), downs = party.filter(x => x.down).length;
@@ -11848,12 +11873,14 @@ const Scenes = G.scenes = {};
     const e = Math.sin(Math.min(1, k * 1.6) * Math.PI / 2) * (k > 0.7 ? (1 - k) / 0.3 : 1);   // quick in, hold, ease out
     if (r.kind === 'cruel') { o.wide = 1 + 0.75 * e; o.eyes = 1 + 0.7 * e; o.glowR = 1 + 0.5 * e; }
     if (r.kind === 'wow') { o.wide = 1 - 0.45 * e; o.eyeOpen = 1 + 0.9 * e; }              // a hero's critical: even he is impressed
+    if (r.kind === 'sour') { o.wide = 1 - 0.7 * e; o.eyes = 1 - 0.35 * e; o.glowR = 1 - 0.2 * e; }      // the party won: the grin goes flat, the eyes dim
     if (r.kind === 'flare') { o.eyes = 1 + 1.3 * e; o.glowR = 1 + 1.2 * e; o.wide = 1 + 0.3 * e; }
     return o;
   }
   function dm(c, P, edge, t, back) {
     const fin = FINAL.includes(B.gid), ln = back ? 0 : T.lean || 0, [gx, gy] = seat(edge, 0.5, back ? (T.players() ? 1.0 : 1.8) : (fin ? 1.1 : 1.4) - ln * 0.35 - (T.dmIn || 0)), base = P(gx, gy, -SLAB), m = mood(t);
-    paintDM(c, base[0], base[1] + (back ? 6 : fin ? -4 : 0) + ln * 3 + (back ? 0 : T.dmDrop || 0), (back ? 2.3 : fin ? 2.6 : 2.3) * (1 + ln * 0.1) * (back ? 1 : T.dmScale || 1), t, { back, fin: fin || ln > 0.5, hands: false, wide: m.wide, eyes: m.eyes * (1 + ln * 0.25), eyeOpen: m.eyeOpen, glowR: m.glowR });
+    const hy = base[1] + (back ? 6 : fin ? -4 : 0) + ln * 3 + (back ? 0 : T.dmDrop || 0), hs = (back ? 2.3 : fin ? 2.6 : 2.3) * (1 + ln * 0.1) * (back ? 1 : T.dmScale || 1);
+    paintDM(c, base[0], hy, hs, t, { back, fin: fin || ln > 0.5, hands: false, wide: m.wide, eyes: m.eyes * (1 + ln * 0.25), eyeOpen: m.eyeOpen, glowR: m.glowR });
   }
   function paintDM(c, x, y, s, t, o) {
     const back = o.back, br = Math.sin(t / 1400) * 0.6, tilt = Math.sin(t / 5200) * 0.04;
@@ -11958,6 +11985,18 @@ const Scenes = G.scenes = {};
 
   T.paintDM = paintDM; T.paintPlayer = paintPlayer; T.screenAt = (c, x, y, s) => { c.save(); c.translate(x, y); c.scale(s / 1.25, s / 1.25); c.translate(-x, -y); screenPanels(c, x, y); c.restore(); }; T.PLAYERS = PLAYERS;
 
+  // the chapter bosses: he has a word as the fight begins
+  const OPENERS = { grukk: 'Roll for initiative. Grukk has been looking forward to this.', grukk_duo: 'Roll for initiative. Both of them, this time.',
+    prior: 'Roll for initiative. The Prior does not drown quietly.', giant: 'Roll for initiative. Mind the feet.', colossus: 'Roll for initiative. Bring something heavier.',
+    corr: 'Roll for initiative. Corr has been waiting all campaign.', corr_shaken: 'Again, then. Roll.', corrveyra: 'Roll for initiative. This is the one I was saving.',
+    king: 'Roll for initiative. All of it comes down to this.' };
+  // he speaks in the dialogue box with his portrait, as everywhere else in the game; the camera holds wide while he does
+  T.speak = async (text, mood) => { if (G.fast || !(G.opts.table !== false && G.opts.bview !== 'flat')) return; T.speaking = true; try { await UI.say('The Dungeon Master', text, mood || 'happy'); } finally { T.speaking = false; } };
+  T.opener = async () => { const l = OPENERS[B.gid]; if (l && T.players()) { T.reactTo('cruel'); await T.speak(l); } };
+  // and when it ends
+  T.won = async () => { if (!T.dmOn()) return; T.reactTo('sour'); if (T.players()) await T.speak(['Well played.', 'Hm. Fine. Well played.', 'I had more for that one.'][Math.floor(Math.random() * 3)], 'usual'); };
+  T.lostLine = () => ['Again? I\'ll allow it.', 'Ouch. Want to roll that back?', 'Tough break. Run it again?', 'That one stung. Try again?'][Math.floor(Math.random() * 4)];
+
   /* ---------- hook it around the board ---------- */
   const hurt0 = B.hurt; B.hurt = function (t, dmg, o) { if (o && o.crit && t) T.reactTo(t.side === 0 ? 'cruel' : 'wow'); return hurt0.apply(this, arguments); };
   const att0 = B.attack; B.attack = function () { if (T.dmOn() && !G.fast) G.audio.sfx('dice'); return att0.apply(this, arguments); };   // dice on the table
@@ -11971,7 +12010,7 @@ const Scenes = G.scenes = {};
     const xs = cs.map(p => p[0]), ys = cs.map(p => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys) - 22, y1 = Math.max(...ys) + 8;
     const z = Math.min(330 / (x1 - x0), 172 / (y1 - y0)); return { z, x: (x0 + x1) / 2, y: (y0 + y1) / 2 - 6 / z }; };
   const cu0 = B.camUpdate; B.camUpdate = function (dt) {
-    const hold = T.dmOn() && T._t0 != null && G.time - T._t0 < 2400 && B.zoomFlip == null;
+    const hold = T.dmOn() && T._t0 != null && (G.time - T._t0 < 2400 || T.speaking) && B.zoomFlip == null;   // and while he is talking
     if (hold) { T.closeK = 0; B.zoomFlip = false; try { return cu0.apply(this, arguments); } finally { B.zoomFlip = null; } }
     if (!T.closeOn() || B.zoomOn()) { T.closeK = 0; return cu0.apply(this, arguments); }
     const f = T.frame(), cam = B.cam, k = Math.min(1, (dt || 16) / 160);
@@ -11993,7 +12032,7 @@ const Scenes = G.scenes = {};
     try { const q = un(lx, ly); return pick0.call(this, q[0], q[1]); } finally { T.inside = false; for (const [o, x, y] of moved) { o.px = x; o.py = y; } }
   };
   // the opening view puts the DM at the top right, clear of the command menu on the left
-  const nf0 = B.isoNewFight; B.isoNewFight = function () { nf0.apply(this, arguments); if (!T.dmOn()) return; syncM(); T._for = null; T._t0 = G.time; T.react = null; T.lean = 0; T._downs = null; T._ph = false;
+  const nf0 = B.isoNewFight; B.isoNewFight = function () { nf0.apply(this, arguments); if (!T.dmOn()) return; syncM(); T._for = null; T._t0 = G.time; T.react = null; T.lean = 0; T._downs = null; T._ph = false; T.speaking = false;
     if (B.cam) Object.assign(B.cam, { z: 1, x: 160, y: 120 });   // start each fight seeing the whole table
     const e = edgeOf(), N = B.N, mid = { top: [N / 2, -M], bottom: [N / 2, N + M], left: [-M, N / 2], right: [N + M, N / 2] }[e];
     const t0 = G.time; let bump = 0; const at = () => { G.time = t0 + (++bump) * 1e-6; B.isoTurning(); G.time = t0; return B.isoP(mid[0], mid[1], 0); }, c0 = B.rot, p0 = at(), ok = p => p[0] > 168 && p[1] < 122;

@@ -66,7 +66,7 @@
 
   /* ---------- the Dungeon Master ---------- */
   // what he reacts to: T.react = { kind, t0 } for a moment; T.lean eases toward 1 while the party is nearly beaten
-  const REACT = { cruel: 1700, wow: 1300, flare: 1800 };
+  const REACT = { cruel: 1700, wow: 1300, flare: 1800, sour: 2600 };
   T.reactTo = kind => { if (T.dmOn()) T.react = { kind, t0: G.time }; };
   function watch() {
     const party = B.c.filter(x => x.side === 0 && !x.guest), downs = party.filter(x => x.down).length;
@@ -82,12 +82,14 @@
     const e = Math.sin(Math.min(1, k * 1.6) * Math.PI / 2) * (k > 0.7 ? (1 - k) / 0.3 : 1);   // quick in, hold, ease out
     if (r.kind === 'cruel') { o.wide = 1 + 0.75 * e; o.eyes = 1 + 0.7 * e; o.glowR = 1 + 0.5 * e; }
     if (r.kind === 'wow') { o.wide = 1 - 0.45 * e; o.eyeOpen = 1 + 0.9 * e; }              // a hero's critical: even he is impressed
+    if (r.kind === 'sour') { o.wide = 1 - 0.7 * e; o.eyes = 1 - 0.35 * e; o.glowR = 1 - 0.2 * e; }      // the party won: the grin goes flat, the eyes dim
     if (r.kind === 'flare') { o.eyes = 1 + 1.3 * e; o.glowR = 1 + 1.2 * e; o.wide = 1 + 0.3 * e; }
     return o;
   }
   function dm(c, P, edge, t, back) {
     const fin = FINAL.includes(B.gid), ln = back ? 0 : T.lean || 0, [gx, gy] = seat(edge, 0.5, back ? (T.players() ? 1.0 : 1.8) : (fin ? 1.1 : 1.4) - ln * 0.35 - (T.dmIn || 0)), base = P(gx, gy, -SLAB), m = mood(t);
-    paintDM(c, base[0], base[1] + (back ? 6 : fin ? -4 : 0) + ln * 3 + (back ? 0 : T.dmDrop || 0), (back ? 2.3 : fin ? 2.6 : 2.3) * (1 + ln * 0.1) * (back ? 1 : T.dmScale || 1), t, { back, fin: fin || ln > 0.5, hands: false, wide: m.wide, eyes: m.eyes * (1 + ln * 0.25), eyeOpen: m.eyeOpen, glowR: m.glowR });
+    const hy = base[1] + (back ? 6 : fin ? -4 : 0) + ln * 3 + (back ? 0 : T.dmDrop || 0), hs = (back ? 2.3 : fin ? 2.6 : 2.3) * (1 + ln * 0.1) * (back ? 1 : T.dmScale || 1);
+    paintDM(c, base[0], hy, hs, t, { back, fin: fin || ln > 0.5, hands: false, wide: m.wide, eyes: m.eyes * (1 + ln * 0.25), eyeOpen: m.eyeOpen, glowR: m.glowR });
   }
   function paintDM(c, x, y, s, t, o) {
     const back = o.back, br = Math.sin(t / 1400) * 0.6, tilt = Math.sin(t / 5200) * 0.04;
@@ -192,6 +194,18 @@
 
   T.paintDM = paintDM; T.paintPlayer = paintPlayer; T.screenAt = (c, x, y, s) => { c.save(); c.translate(x, y); c.scale(s / 1.25, s / 1.25); c.translate(-x, -y); screenPanels(c, x, y); c.restore(); }; T.PLAYERS = PLAYERS;
 
+  // the chapter bosses: he has a word as the fight begins
+  const OPENERS = { grukk: 'Roll for initiative. Grukk has been looking forward to this.', grukk_duo: 'Roll for initiative. Both of them, this time.',
+    prior: 'Roll for initiative. The Prior does not drown quietly.', giant: 'Roll for initiative. Mind the feet.', colossus: 'Roll for initiative. Bring something heavier.',
+    corr: 'Roll for initiative. Corr has been waiting all campaign.', corr_shaken: 'Again, then. Roll.', corrveyra: 'Roll for initiative. This is the one I was saving.',
+    king: 'Roll for initiative. All of it comes down to this.' };
+  // he speaks in the dialogue box with his portrait, as everywhere else in the game; the camera holds wide while he does
+  T.speak = async (text, mood) => { if (G.fast || !(G.opts.table !== false && G.opts.bview !== 'flat')) return; T.speaking = true; try { await UI.say('The Dungeon Master', text, mood || 'happy'); } finally { T.speaking = false; } };
+  T.opener = async () => { const l = OPENERS[B.gid]; if (l && T.players()) { T.reactTo('cruel'); await T.speak(l); } };
+  // and when it ends
+  T.won = async () => { if (!T.dmOn()) return; T.reactTo('sour'); if (T.players()) await T.speak(['Well played.', 'Hm. Fine. Well played.', 'I had more for that one.'][Math.floor(Math.random() * 3)], 'usual'); };
+  T.lostLine = () => ['Again? I\'ll allow it.', 'Ouch. Want to roll that back?', 'Tough break. Run it again?', 'That one stung. Try again?'][Math.floor(Math.random() * 4)];
+
   /* ---------- hook it around the board ---------- */
   const hurt0 = B.hurt; B.hurt = function (t, dmg, o) { if (o && o.crit && t) T.reactTo(t.side === 0 ? 'cruel' : 'wow'); return hurt0.apply(this, arguments); };
   const att0 = B.attack; B.attack = function () { if (T.dmOn() && !G.fast) G.audio.sfx('dice'); return att0.apply(this, arguments); };   // dice on the table
@@ -205,7 +219,7 @@
     const xs = cs.map(p => p[0]), ys = cs.map(p => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys) - 22, y1 = Math.max(...ys) + 8;
     const z = Math.min(330 / (x1 - x0), 172 / (y1 - y0)); return { z, x: (x0 + x1) / 2, y: (y0 + y1) / 2 - 6 / z }; };
   const cu0 = B.camUpdate; B.camUpdate = function (dt) {
-    const hold = T.dmOn() && T._t0 != null && G.time - T._t0 < 2400 && B.zoomFlip == null;
+    const hold = T.dmOn() && T._t0 != null && (G.time - T._t0 < 2400 || T.speaking) && B.zoomFlip == null;   // and while he is talking
     if (hold) { T.closeK = 0; B.zoomFlip = false; try { return cu0.apply(this, arguments); } finally { B.zoomFlip = null; } }
     if (!T.closeOn() || B.zoomOn()) { T.closeK = 0; return cu0.apply(this, arguments); }
     const f = T.frame(), cam = B.cam, k = Math.min(1, (dt || 16) / 160);
@@ -227,7 +241,7 @@
     try { const q = un(lx, ly); return pick0.call(this, q[0], q[1]); } finally { T.inside = false; for (const [o, x, y] of moved) { o.px = x; o.py = y; } }
   };
   // the opening view puts the DM at the top right, clear of the command menu on the left
-  const nf0 = B.isoNewFight; B.isoNewFight = function () { nf0.apply(this, arguments); if (!T.dmOn()) return; syncM(); T._for = null; T._t0 = G.time; T.react = null; T.lean = 0; T._downs = null; T._ph = false;
+  const nf0 = B.isoNewFight; B.isoNewFight = function () { nf0.apply(this, arguments); if (!T.dmOn()) return; syncM(); T._for = null; T._t0 = G.time; T.react = null; T.lean = 0; T._downs = null; T._ph = false; T.speaking = false;
     if (B.cam) Object.assign(B.cam, { z: 1, x: 160, y: 120 });   // start each fight seeing the whole table
     const e = edgeOf(), N = B.N, mid = { top: [N / 2, -M], bottom: [N / 2, N + M], left: [-M, N / 2], right: [N + M, N / 2] }[e];
     const t0 = G.time; let bump = 0; const at = () => { G.time = t0 + (++bump) * 1e-6; B.isoTurning(); G.time = t0; return B.isoP(mid[0], mid[1], 0); }, c0 = B.rot, p0 = at(), ok = p => p[0] > 168 && p[1] < 122;

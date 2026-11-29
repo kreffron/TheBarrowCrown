@@ -416,6 +416,12 @@ Framing (`T.closeOn`, `T.frame`, the `B.camUpdate` wrapper): each fight opens on
 camera closes in to frame just the board (squares about 27% bigger, 44% at the bosses) unless the follow-zoom is on.
 `T.closeK` (0..1) tucks the DM in, smaller and lower (`dmScale`, `dmDrop`, `scrH`), and fades the near players to a third.
 Options > Board framing: Close (default) or Wide (`bclose: false`).
+He speaks in the dialogue box with his portrait, like everyone else (`T.speak`; the camera holds wide while he does): at
+chapter bosses a line after the fight's opening message, first try only (`OPENERS`, `B.firstTry`); when the party wins
+his grin goes flat (`sour`), with "Well played." at bosses; when it loses, a line before the retry choice (`T.lostLine`).
+Picking (`B.isoPick`): where pieces' bodies overlap, the piece whose body is centred nearest the pointer wins; a piece
+standing in front of the one you point at or aim at turns see-through (`B.seeThru`). The command list opens on the side
+of the screen with fewer pieces under it, foes counting double (`B.menuSide`, class `cmdR` on the body).
 Weather, drifting specks and fog are clipped to a column over the board (`B.table.clipBoard`), so rain and snow fall
 on the little world rather than in the DM's room; the board's wall torches (`B.isoTorches`) and their light move with
 the smaller board. Switching from flat back to diamond mid-fight reopens on the DM's view.

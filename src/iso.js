@@ -128,12 +128,17 @@
       if (d <= bd) continue;
       if (inPoly(lx, ly, corners(x, y, h)) || (h && (inPoly(lx, ly, corners(x, y, h / 2)) || inPoly(lx, ly, corners(x, y, 0))))) { best = [x, y]; bd = d; }
     }
+    // pieces stand up off their squares: a point on a piece's body picks it. Where bodies overlap (a goblin behind a big
+    // boss), the piece whose body is centred nearest the point wins, not just the one in front
+    let pb = null, pd = 1e9;
     for (const o of B.c || []) {
       if (o.gone || o.px == null) continue;
-      const sz = B.pieceSize(o), d = depth(o.gx + 0.5, o.gy + 0.5) + 0.02;
-      if (d > bd && lx > o.px - 8 * sz && lx < o.px + 8 * sz && ly > o.py - (o.down ? 8 : 29) * sz && ly < o.py + 3) { best = [o.gx, o.gy]; bd = d; }
+      const sz = B.pieceSize(o), d = depth(o.gx + 0.5, o.gy + 0.5) + 0.02, top = o.py - (o.down ? 8 : 29) * sz;
+      if (!(d > bd && lx > o.px - 8 * sz && lx < o.px + 8 * sz && ly > top && ly < o.py + 3)) continue;
+      const dist = Math.hypot(lx - o.px, ly - (top + o.py) / 2) - d * 1e-3;   // in screen units, so a big piece does not swallow a small one
+      if (dist < pd) { pd = dist; pb = [o.gx, o.gy]; }
     }
-    return best;
+    return pb || best;
   };
 
   /* ---------- the ground, painted once per fight ---------- */
@@ -344,6 +349,11 @@
       if (B.ter(x, y) === 'smoke') items.push({ d: d + 0.02, k: 'smoke', x, y });
       if (B.hangs && B.hangs.has(x + ',' + y)) items.push({ d: d + 0.03, k: 'hang', x, y, kind: B.hangs.get(x + ',' + y) });
     }
+    B.seeThru = null;
+    { const cur = (B.ui && B.ui.cur) || B.hoverCell, tg = cur && units.find(o => !o.gone && o.gx === cur.x && o.gy === cur.y && o.px != null);
+      if (tg) { const box = o => { const sz = B.pieceSize(o); return [o.px - 8 * sz, o.py - 29 * sz, o.px + 8 * sz, o.py + 3]; }, a = box(tg), dt = depth(tg.gx + 0.5, tg.gy + 0.5);
+        for (const o of units) { if (o === tg || o.gone || o.px == null || depth(o.gx + 0.5, o.gy + 0.5) <= dt) continue; const b = box(o);
+          if (b[0] < a[2] && b[2] > a[0] && b[1] < a[3] && b[3] > a[1]) (B.seeThru || (B.seeThru = new Set())).add(o); } } }
     for (const o of units) {
       let gx = o.gx, gy = o.gy;
       if (o.anim) { const a = (t - o.anim.t0) / o.anim.per, p = o.anim.path, i = Math.min(p.length - 1, Math.floor(a)), f = Math.min(1, a - i); if (i >= p.length - 1) [gx, gy] = p[p.length - 1]; else { gx = p[i][0] + (p[i + 1][0] - p[i][0]) * f; gy = p[i][1] + (p[i + 1][1] - p[i][1]) * f; } }
