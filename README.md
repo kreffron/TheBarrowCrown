@@ -1002,5 +1002,5 @@ sprites are built) and a prop unless they already hold one. Things to do: Wenna 
 Brackenford, farmers standing together chat, sparks at an anvil, a fishing line and float off the jetty. Animals: hens
 peck and flap when you come close, the dog bounces and wags, crows hop and take off as you approach, gulls flap.
 Outdoors: butterflies over flowers, a bird's shadow, gulls and a jumping fish at Saltmere. Option `life: false` turns it
-off. About 1 ms per frame.
+off (Options → Town life). About 1 ms per frame. Lights and spirits cast no shadow; heroes keep their size.
 

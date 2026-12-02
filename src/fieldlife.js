@@ -13,21 +13,25 @@ const LOOKS = { farmer: { hat: '#d8c070', big: 1, beard: '#6a4a2a' }, wenna: { a
   hobb: { beard: '#8a8a8a', bald: 1, big: 1, apron: '#5a3a20' }, tam: { hat: '#3a5a8a', scarf: '#c84a3a' }, pell: { glasses: 1, hair: '#2a2018', mus: 1 },
   sailor: { hat: '#2a3a5a', stripe: 1, beard: '#3a2a1a' }, coll: { hood: '#4a6a5a' }, quill: { glasses: 1, hat: '#2a2a2a', big: 1 }, ama: { scarf: '#c8a040', apron: '#d8d0c0' }, fisher: { hat: '#c8b070', beard: '#5a3a20' } };
 const build0 = G.gfx.build; G.gfx.build = function () { const L = G.D.looks = G.D.looks || {}; for (const n in LOOKS) L[n] = Object.assign({}, LOOKS[n], L[n] || {}); return build0.apply(this, arguments); };
-const pix = n => !!G.gfx.pix[n];
+const GLOW = { wisp: 1, marshlight: 1, shade: 1, ashwraith: 1, mirrorshade: 1, frostspirit: 1 };   // lights and spirits cast no shadow
+const pix = n => !!G.gfx.pix[n], HERO = { runa: 1, dask: 1, maren: 1, finch: 1 };
+// nobody turns, glances or speaks while a scene, a talk or a menu has the screen
+const still = () => G.cine || G.busy || (G.modals && G.modals.length) || Field.hideP || Field.cam;
+const phase = () => G.sky && G.opts.daynight !== false ? G.sky().phase : 'day';
 const ds0 = G.gfx.drawSprite;
 G.gfx.drawSprite = function (c, name, dir, frame, x, y, scale) {
   if (G.scene !== 'field' || !Field.map || scale || G.opts.life === false) return ds0.apply(this, arguments);
   const t = G.time, k = nameH(name) ^ Hn(Math.round(x / 16 + (Field.view ? Field.view[0] / 16 : 0)), 3), me = name === Field.leader();
-  if (NP.has(1)) { c.fillStyle = 'rgba(10,20,10,.3)'; c.beginPath(); c.ellipse(x + 8, y + 15.5, pix(name) ? 5 : 5.5, 1.8, 0, 0, 7); c.fill(); }
+  if (NP.has(1) && !GLOW[name]) { c.fillStyle = 'rgba(10,20,10,.3)'; c.beginPath(); c.ellipse(x + 8, y + 15.5, pix(name) ? 5 : 5.5, 1.8, 0, 0, 7); c.fill(); }
   // 6: folk near you turn to face you
-  const free = !G.cine && !(G.modals && G.modals.length);
+  const free = !still();
   let near = false;
   if (NP.has(6) && free && !me && !pix(name) && Field.p) { const p = Field.p, px = (p.x + (p.tx - p.x) * p.t) * 16 - Field.view[0], py = (p.y + (p.ty - p.y) * p.t) * 16 - Field.view[1], dx = px - x, dy = py - y;
     if (Math.hypot(dx, dy) < 48 && !frame) near = true, dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'); }
   let bob = 0, sx = 1, sy = 1, rot = 0, flip = false;
   if (NP.has(1) && !pix(name) && !frame) { bob = Math.sin(t / 520 + k % 7) > 0.55 ? -1 : 0;           // breathing
     if (!me && !near && free && (Math.floor(t / 2600 + k % 5) % 4) === 1) dir = (k & 1) ? 'left' : 'right'; }   // a glance aside now and then
-  if (NP.has(3) && !pix(name) && !me) { sy = 0.94 + (k % 5) * 0.03; sx = 0.96 + ((k >>> 3) % 3) * 0.03; }
+  if (NP.has(3) && !pix(name) && !HERO[name]) { const h = nameH(name); sy = 0.94 + (h % 5) * 0.03; sx = 0.96 + ((h >>> 3) % 3) * 0.03; }
   let lift = 0, fade = 1;
   if (NP.has(2) && pix(name) && Field.p) { const p = Field.p, px = (p.x + (p.tx - p.x) * p.t) * 16 - Field.view[0], py = (p.y + (p.ty - p.y) * p.t) * 16 - Field.view[1], d = Math.hypot(px - x, py - y);
     if (name === 'crow' && d < 36) { lift = Math.min(26, (36 - d) * 1.4); fade = Math.max(0, 1 - lift / 30); }
@@ -64,7 +68,8 @@ const at1 = Field.afterThings; Field.afterThings = function (c, cx, cy) { if (at
     for (let yy = 0; yy < m.h; yy++) for (let xx = 0; xx < m.w; xx++) if (m.t[yy][xx] === 'anvil') { const [x, y] = S(xx, yy); if ((t % 900) < 300) { c.fillStyle = '#ffd060'; for (let i = 0; i < 6; i++) { const a = i * 1.1 + t / 90, r = (t % 300) / 300 * 9; c.fillRect(x + 8 + Math.cos(a) * r, y + 4 - Math.abs(Math.sin(a)) * r, 1, 1); } } }
     // a fishing line off the jetty, and the bob
     for (const th of find('fisher2').concat(find('fisher'))) { const [x, y] = pos(th); const wet = (dx, dy) => m.t[th.y + dy] && /water|shallows/.test(m.t[th.y + dy][th.x + dx] || ''); if (wet(1, 0) || wet(1, 1) || wet(0, 1)) { const bx = x + 20, by = y + 26 + Math.sin(t / 500) * 1; c.strokeStyle = 'rgba(230,230,230,.7)'; c.lineWidth = 0.5; c.beginPath(); c.moveTo(x + 14, y + 1); c.quadraticCurveTo(x + 22, y + 6, bx, by); c.stroke(); c.fillStyle = '#e84a3a'; c.fillRect(bx - 1, by - 1, 2, 2); c.fillStyle = 'rgba(255,255,255,.5)'; c.fillRect(bx - 3, by + 1, 6, 1); } } }
-  if (NP.has(5) && out && !G.fast) {
+  const ph = phase(), dark = ph === 'night';
+  if (NP.has(5) && out && !G.fast && !dark) {
     // butterflies over flowers
     let n = 0; for (let yy = 0; yy < m.h && n < 6; yy++) for (let xx = 0; xx < m.w && n < 6; xx++) if (m.t[yy][xx] === 'flowers' && Hn(xx, yy) % 3 === 0) { const [x, y] = S(xx, yy); if (x < -20 || x > G.W + 20 || y < -20 || y > G.H + 20) continue; n++;
       const ph = t / 700 + xx, bx = x + 8 + Math.sin(ph) * 7, by = y + 2 + Math.cos(ph * 1.7) * 4, open = Math.sin(t / 60 + xx) > 0, col = ['#f0e070', '#e8e8f8', '#e890d0'][Hn(xx, 5) % 3]; c.fillStyle = col; c.fillRect(bx - (open ? 2 : 1), by, open ? 2 : 1, 2); c.fillRect(bx + 1, by, open ? 2 : 1, 2); c.fillStyle = '#2a2020'; c.fillRect(bx, by, 1, 2); }
@@ -74,12 +79,12 @@ const at1 = Field.afterThings; Field.afterThings = function (c, cx, cy) { if (at
       for (let i = 0; i < 3; i++) { const p = ((t / 9000) + i * 0.33) % 1, gx = G.W + 20 - p * (G.W + 60), gy = 30 + i * 22 + Math.sin(t / 900 + i) * 6, f = Math.sin(t / 150 + i) * 2; c.strokeStyle = '#f4f4f4'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(gx - 5, gy - f); c.quadraticCurveTo(gx - 2, gy - 3, gx, gy); c.quadraticCurveTo(gx + 2, gy - 3, gx + 5, gy - f); c.stroke(); }
       const jp = (t % 3000) / 3000; if (jp < 0.3) { let wx = null, wy = null; for (let yy = Math.floor(cy / 16) + 3; yy < m.h && wx == null; yy++) for (let xx = Math.floor(cx / 16) + 4; xx < m.w; xx++) if (m.t[yy][xx] === 'water') { wx = xx; wy = yy; break; }
         if (wx != null) { const [x, y] = S(wx + 2, wy + 1), a = jp / 0.3, fy = y + 8 - Math.sin(a * Math.PI) * 9; c.fillStyle = '#c8d0d8'; c.save(); c.translate(x + 4 + a * 8, fy); c.rotate(-0.8 + a * 1.6); c.fillRect(-3, -1, 6, 2); c.fillRect(3, -2, 1, 4); c.restore(); c.fillStyle = 'rgba(255,255,255,.7)'; c.fillRect(x, y + 9, 3, 1); c.fillRect(x + 12, y + 9, 3, 1); } } } }
-  if (NP.has(6) && Field.p && !G.cine && !(G.modals && G.modals.length) && !Field.p.moving) { // a word as you stop by
+  if (NP.has(6) && Field.p && !still() && !Field.p.moving) { // a word as you stop by
     const p = Field.p, px = p.x * 16 - cx, py = p.y * 16 - cy; let best = null, bd = 1e9;
     for (const th of m.things) if (th.def.type === 'npc' && th.def.sprite && !pix(th.def.sprite) && Field.visible(th) && !Field.questMark(th)) { const [x, y] = pos(th), d = Math.hypot(x - px, y - py); if (d < bd) { bd = d; best = th; } }
-    if (best && bd < 40) { const [x, y] = pos(best), late = G.sky && G.sky().k > 0.5;
-      const LINES = { wenna: ['Mind the step!', 'Wipe your boots.'], farmer: ['Fine weather for it.', 'Rain by morning.'], oldmags: ['Back again?', 'You look thin.'], ama: ['Fresh catch!', 'Two for a copper.'], sailor: ['Wind\'s turning.', 'Tide\'s in.'], tam: ['Heard about the barrow?', 'Busy day?'], fisher: ['They\'re biting.', 'Quiet water today.'] };
-      const list = LINES[best.def.sprite] || (late ? ['Evening.', 'Late for walking.'] : ['Good day to you.', 'Morning.']), text = late && !LINES[best.def.sprite] ? list[0] : list[Math.floor(t / 6000 + best.x) % list.length];
+    if (best && bd < 40) { const [x, y] = pos(best), late = ph === 'dusk' || ph === 'night', wet = /rain|storm/.test(Field.wxNow() || '');
+      const LINES = { wenna: ['Mind the step!', 'Wipe your boots.'], farmer: wet ? ['Wet one today.', 'Good for the fields.'] : ['Fine weather for it.', 'Rain by morning.'], oldmags: ['Back again?', 'You look thin.'], ama: ['Fresh catch!', 'Two for a copper.'], sailor: ['Wind\'s turning.', 'Tide\'s in.'], tam: ['Heard about the barrow?', 'Busy day?'], fisher: ['They\'re biting.', 'Quiet water today.'] };
+      const list = LINES[best.def.sprite] || (late ? ['Evening.', 'Late for walking.'] : ph === 'dawn' ? ['Morning.', 'Early start?'] : ['Good day to you.', 'Well met.']), text = list[Math.floor(t / 6000 + best.x) % list.length];
       c.save(); c.font = '7px ui-monospace, Menlo, Consolas, monospace'; const w = Math.ceil(c.measureText(text).width) + 8, bx = Math.round(Math.max(2, Math.min(G.W - w - 2, x + 8 - w / 2))), by = Math.round(y - 20); c.fillStyle = '#f6f0e2'; c.strokeStyle = '#2a2230'; c.lineWidth = 1; c.beginPath(); c.roundRect(bx + 0.5, by + 0.5, w, 11, 3); c.fill(); c.stroke();
       c.beginPath(); c.moveTo(x + 6, by + 11); c.lineTo(x + 8, by + 15); c.lineTo(x + 10, by + 11); c.fill(); c.fillStyle = '#2a2230'; c.textBaseline = 'top'; c.fillText(text, bx + 4, by + 3); c.restore(); } }
 };
