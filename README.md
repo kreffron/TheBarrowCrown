@@ -983,3 +983,14 @@ night backdrop. `G.sky()`, `G.isNight()`, `G.hourText()`; option `daynight: fals
 the hour. The story sets it at its evenings and nights (the prologue's evening, each chapter's night at the inn or
 feast, the Highmoor vault after dark) and at 'The next morning'.
 
+## More detail outside (`src/fielddetail.js`)
+Outdoor maps only, drawn around `G.gfx.drawTile` / `drawThing` over fieldlook.js. Trees fit their own square: oak (some
+with apples), pine, birch, poplar and round, three shades each, outlined and lit from the upper left; each is painted once
+per kind and shade (`treeCache`) and drawn with a slight sway. Where grass meets path or sand, a smooth wave of the
+grass's own texture, continuous from square to square, with rounded corners and a faint rim (classes come from the ground
+under a square, so tufts and reeds on sand do not count as grass). Town paths are cobbled; country roads have ruts. Grass
+has slow light and dark patches and scatter (tufts, pebbles, flowers, leaves in the woods). Water has moving glints, and
+lapping foam where it meets land. Roofs get a ridge, a sunny and a shaded face and an eave shadow; walls timber framing;
+windows flower boxes; doors a step and worn earth. Ground colours are read lazily (`COLS`), once the tiles are built.
+Option `detail: false` turns it off. About 2-3 ms more per frame on a busy map.
+
