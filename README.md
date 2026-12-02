@@ -994,6 +994,12 @@ lapping foam where it meets land. Roofs get a ridge, a sunny and a shaded face a
 windows flower boxes; doors a step and worn earth. Ground colours are read lazily (`COLS`), once the tiles are built.
 Option `detail: false` turns it off. About 2-3 ms more per frame on a busy map.
 
+## Ground detail is painted once (`src/fielddetail.js`)
+Everything in the ground detail but the water (patches, cobbles, ruts, the wavy edges, the house trim) is painted
+into a small canvas per square the first time that square comes into view, then stamped each frame (`STILL`, one set
+per map visit). Brackenford went from about 15-18 ms a frame to 3-5; the cost moves to the first frame on arriving,
+under the fade. The water and the trees' sway are still drawn live.
+
 ## Life outside a fight (`src/fieldlife.js`)
 Drawing only; nobody is moved. Options → Town life turns it all off.
 - **People:** a soft shadow and a breathing bob, a glance aside now and then; folk near you turn to face you (not in

@@ -94,7 +94,8 @@ async def main():
         await face(11, 3, 'up'); await key('e'); await pg.wait_for_timeout(400)
         await key('ArrowDown'); await key('e')
         for i in range(60):
-            if await ev("G.scene === 'battle' && !!document.querySelector('.bcmd')"): break
+            # stop pressing as soon as it is Runa's turn: a press landing as her menu opens would choose Attack for her
+            if await ev("G.scene === 'battle' && (!!document.querySelector('.bcmd') || (B.active && B.active.id === 'runa'))"): break
             await key('e', 1, 120)
         guided = "B.active && B.active.id === 'runa' && B.logEl.classList.contains('guide') && document.querySelectorAll('.bcmd .mi.dis').length === 5"
         for i in range(15):                     # the menu can appear a moment before the lock is drawn: give it a beat
@@ -119,8 +120,16 @@ async def main():
             if await ev("G.scene === 'battle' && B.guide && B.guide.length === 0 && B.active && B.active.side === 0 && !B.active.guest && !!document.querySelector('.bcmd')"):
                 break
             await key('e', 1, 110)
+        # a press can land just as a free menu opens and choose for that hero: then wait for the next hero's menu (pressing
+        # only while no menu is up) before judging
+        # free = more than one command open (a guided turn leaves exactly one; a hero who has already acted keeps Move and End)
+        free = "B.guide && B.guide.length === 0 && B.active && B.active.side === 0 && document.querySelectorAll('.bcmd .mi:not(.dis)').length >= 2"
+        for i in range(60):
+            if await ev(free): break
+            if not await ev("!!document.querySelector('.bcmd')"): await key('e', 1, 110)
+            else: await pg.wait_for_timeout(150)
         await shot('67_free_control.png')
-        ok('guided steps done, then full control', await ev("B.guide && B.guide.length === 0 && document.querySelectorAll('.bcmd .mi.dis').length <= 2"))
+        ok('guided steps done, then full control', await ev(free))
         ok('Ingrid fought as a guest ally', await ev("B.c.some(c => c.guest && c.id === 'ingrid')"))
         ok('Brannoc took the guided hits', await ev("(B.c.find(c => c.id === 'brannoc') || {hp: 99}).hp < 34"))
         await until_free(700, {30: '68_closing_halda.png'})

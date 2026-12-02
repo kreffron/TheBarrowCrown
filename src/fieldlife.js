@@ -131,7 +131,7 @@ function showGreet() {
   const w = greet.text.length * 4.3 + 10, x = Math.round(Math.max(w / 2 + 2, Math.min(G.W - w / 2 - 2, greet.x))), k = greet.text + '|' + x + '|' + Math.round(greet.y);
   if (k === gKey) return; gKey = k;
   if (gEl.textContent !== greet.text) gEl.textContent = greet.text;
-  gEl.style.left = x + 'rem'; gEl.style.top = Math.round(greet.y) + 'rem'; gEl.style.setProperty('--tail', Math.round(greet.x - x) + 'rem'); gEl.classList.remove('out');
+  gEl.style.left = x + 'rem'; gEl.style.top = Math.max(14, Math.round(greet.y)) + 'rem';   // never off the top of the screen gEl.style.setProperty('--tail', Math.round(greet.x - x) + 'rem'); gEl.classList.remove('out');
 }
 const fd0 = Field.draw; Field.draw = function () { greet = null; const r = fd0.apply(this, arguments); drawnAt = performance.now(); showGreet(); return r; };
 setInterval(() => { if (gKey && (G.scene !== 'field' || performance.now() - drawnAt > 150)) { greet = null; showGreet(); } }, 120);

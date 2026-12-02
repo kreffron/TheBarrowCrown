@@ -104,10 +104,14 @@ async def main():
           out.push('hallowed: undead hp ' + hp0 + ' -> ' + shade.hp); ok('hallowed hurts undead', shade.hp < hp0);
           // 4. the AI uses a keg when two heroes stand by it, and not when its own side would be caught
           ({ party, foes } = fresh('square'));
-          B.walls.set('5,5', 'keg'); B.props.set('5,5', 'keg'); party[0].gx = 4; party[0].gy = 5; party[1].gx = 5; party[1].gy = 6; foes[0].gx = 9; foes[0].gy = 5; foes[0].tags = ['goblin'];
+          B.walls.set('5,5', 'keg'); B.props.set('5,5', 'keg'); party[0].gx = 4; party[0].gy = 5; party[1].gx = 5; party[1].gy = 6; foes[0].gx = 8; foes[0].gy = 5; foes[0].tags = ['goblin'];
+          // a fight takes the weather rolled on the map outside, and rain keeps a keg from lighting: hold it dry for these checks.
+          // The random field can also drop a rock or a pool in the way, or roll a slow foe: clear the ground, give it its legs
+          const wx0 = B.weather; B.weather = () => null; B.boss = false; foes[0].mov = Math.max(foes[0].mov || 0, 4); for (let x = 5; x <= 8; x++) for (let y = 4; y <= 6; y++) if (x + ',' + y !== '5,5') { B.walls.delete(x + ',' + y); B.terrain.delete(x + ',' + y); }
           let ch = B.propChoice(foes[0]); out.push('AI keg choice with two heroes beside it: ' + (ch && ch.kind)); ok('AI lights the keg', ch && ch.kind === 'keg');
           foes[1].gx = 6; foes[1].gy = 5; ch = B.propChoice(foes[0]); ok('AI spares its own', !ch || ch.kind !== 'keg');
           foes[1].gx = 12; foes[1].gy = 12; foes[0].tags = ['beast']; ch = B.propChoice(foes[0]); ok('beasts leave kegs alone', !ch);
+          B.weather = () => 'rain'; foes[0].tags = ['goblin']; ch = B.propChoice(foes[0]); ok('no keg lit in the rain', !ch || ch.kind !== 'keg'); B.weather = wx0;
           // 4b. at the DM's table the board is drawn smaller: a click on the middle of a piece still picks that piece
           ({ party, foes } = fresh('square')); G.opts.bview = 'iso';
           const spots = [[2, 2], [2, 7], [7, 2], [7, 7], [10, 4], [4, 10]], all = party.concat(foes).slice(0, spots.length);
