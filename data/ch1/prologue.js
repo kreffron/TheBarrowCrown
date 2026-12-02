@@ -73,7 +73,7 @@
       ['anim', 'opening'], ['set', 'cs.out'], ['set', 'cs.vgone'],
       // The heroes
       ['scene', 'tavern', 'p', 'up'],
-      ['note', 'Brackenford. The Crooked Lantern. Evening.'],
+      ['note', 'Brackenford. The Crooked Lantern. Evening.'], ['time', 'dusk'],
       ['say', 'Finch', "...and the dragon says, 'Bard, that is the worst rhyme I have ever heard,' and I say, 'Then you must hear my second verse.'"],
       ['say', 'Dask', 'You have never met a dragon.'],
       ['say', 'Finch', "I have met a dragon's tax collector, which I maintain is worse."],
@@ -214,7 +214,7 @@
       ['say', 'Maren', 'And I have a lamp to light.'],
       ['fade', 'out', 500],
       ['set', 'joined'], ['set', 'tut', 0], ['quest', 'main', 1],
-      ['card', '', 'The next morning'],
+      ['card', '', 'The next morning'], ['time', 'day'],
       ['set', 'cs.morning'],
       ['warp', 'brackenford', 'a', 'down'],
       ['say', 'Dask', "North gate is that way. The barrow is past it."],

@@ -223,7 +223,7 @@
     things: {
       x: { type: 'warp', to: 'highmoor', at: 'b', gfx: 'mat', out: 'up' },
       v: { type: 'obj', gfx: 'lockedDoor', out: 'down', script: [['if', 'q.heist=1', [
-        ['choice', null, "The door to Orrin's vault. Wren can let you in after dark.", [['Wait for dark, and go in', [['note', 'Wren slips you the night key at the eleventh bell. The counting-house is dark and ticking.'], ['warp', 'h_vault', 'u', 'down']]], ['Not yet', []]]]
+        ['choice', null, "The door to Orrin's vault. Wren can let you in after dark.", [['Wait for dark, and go in', [['time', 'night'], ['note', 'Wren slips you the night key at the eleventh bell. The counting-house is dark and ticking.'], ['warp', 'h_vault', 'u', 'down']]], ['Not yet', []]]]
       ], [['note', 'A heavy iron door behind the counter, marked PRIVATE in four languages.']]]] },
       w: {
         type: 'npc', sprite: 'wren', dir: 'down', script: [

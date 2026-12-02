@@ -298,7 +298,7 @@
   /* ---------- the night at the Crooked Lantern ---------- */
   D.scripts.campfire = [
     ['warp', 'tavern', 'p', 'up'],
-    ['note', 'That night the Crooked Lantern is loud with a town that has decided to stop being afraid. The four of you get the table by the fire.'],
+    ['note', 'That night the Crooked Lantern is loud with a town that has decided to stop being afraid. The four of you get the table by the fire.'], ['time', 'night'],
     ['choice', null, 'It is late, and the room is thinning out. Who does Runa sit up with?', [
       ['Dask', [
         ['say', 'Dask', "You're staring. I counted it twice. Your share's right."],

@@ -26,7 +26,7 @@ Menu.close = function () {
 Menu.summary = function () {
   const S = G.S, T = G.D.xpTable;
   const pr = G.xpProgress();
-  let h = '<div class="sumhead">Level ' + S.level + ' ' + UI.bar(pr.have, pr.need, pr.capped ? 'bank' : 'xp') + (pr.capped ? 'the highest level' : pr.toGo + ' XP to ' + pr.next) + ' &nbsp; <span class="gold">' + S.gold + ' gold</span></div>';
+  let h = '<div class="sumhead">Level ' + S.level + ' ' + UI.bar(pr.have, pr.need, pr.capped ? 'bank' : 'xp') + (pr.capped ? 'the highest level' : pr.toGo + ' XP to ' + pr.next) + ' &nbsp; <span class="gold">' + S.gold + ' gold</span>' + (G.hourText && G.opts.daynight !== false ? ' &nbsp; <span class="dim">' + ({ dawn: '☀ ', day: '☀ ', dusk: '☾ ', night: '☾ ' })[G.sky().phase] + G.hourText() + '</span>' : '') + '</div>';
   for (const m of S.party) {
     const st = G.stats(m);
     h += '<div class="sumrow"><div class="sn"><b style="color:' + G.D.speakers[st.name] + '">' + st.name + '</b> <span class="dim">' + st.cls + '</span></div>' +
@@ -118,9 +118,12 @@ Menu.guide = async function () {
 Menu.sheet = function (m) {
   const st = G.stats(m), I = G.D.items;
   const g = s => m.gear[s] ? I[m.gear[s]].name : '—';
-  return '<div class="sumhead"><b style="color:' + G.D.speakers[st.name] + '">' + st.name + '</b> — ' + st.cls + ', level ' + st.level + '</div>' +
-    '<div class="stats"><span>HP ' + m.hp + '/' + st.maxHp + '</span><span>' + st.res + ' ' + m.sp + '/' + st.maxSp + '</span><span>AC ' + st.ac + '</span>' +
-    '<span>Attack +' + st.atk + '</span><span>Damage ' + st.dmg + '+' + st.dmgBonus + '</span><span>Power +' + st.pow + '</span>' +
+  // a header with the hero's portrait beside their name and the numbers you check most; the rest of the sheet below
+  const face = UI.portraitOf(st.name, m.hp * 3 < st.maxHp ? 'sad' : 'usual');
+  return '<div class="sheethead">' + (face ? '<img class="sheetport" src="' + face + '">' : '') + '<div>' +
+    '<div class="sumhead"><b style="color:' + G.D.speakers[st.name] + '">' + st.name + '</b> — ' + st.cls + ', level ' + st.level + '</div>' +
+    '<div class="stats big"><span>HP ' + m.hp + '/' + st.maxHp + '</span><span>' + st.res + ' ' + m.sp + '/' + st.maxSp + '</span><span>AC ' + st.ac + '</span></div></div></div>' +
+    '<div class="stats"><span>Attack +' + st.atk + '</span><span>Damage ' + st.dmg + '+' + st.dmgBonus + '</span><span>Power +' + st.pow + '</span>' +
     '<span>Save +' + st.save + '</span><span>Speed +' + st.spd + '</span><span>' + st.skill + ' +' + st.skillBonus + '</span></div>' +
     '<div class="dim">Weapon: ' + g('weapon') + '<br>Armour: ' + g('armor') + '<br>Charm: ' + g('charm') + '</div>' +
     (G.S.boons && G.S.boons[m.id] ? '<div class="dim gold">Boons: ' + Object.keys(G.S.boons[m.id]).map(k => (G.STATNAMES[k] || k) + ' +' + G.S.boons[m.id][k]).join(', ') + '</div>' : '') +

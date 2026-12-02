@@ -185,7 +185,7 @@
   /* ---------- the night in Saltmere ---------- */
   D.scripts.camp2 = [
     ['warp', 's_inn', 'p', 'up'],
-    ['note', 'The Gull and Lantern is quiet tonight. Saltmere is counting who came home.'],
+    ['note', 'The Gull and Lantern is quiet tonight. Saltmere is counting who came home.'], ['time', 'night'],
     ['choice', null, 'Who does Runa sit up with?', [
       ['Dask', [
         ['say', 'Dask', 'Orrin and Sons pays the Pale Hand\'s bills. Orrin and Sons holds my paper. Every road in this business runs past the same counting-house.'],

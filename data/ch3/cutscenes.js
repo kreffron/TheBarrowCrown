@@ -91,7 +91,7 @@
     ['gold', 300], ['xp', 450], ['quest', 'main3', 7],
     ['if', 'knowsCourt', [['say', 'Dask', 'A man at the Duke\'s court, paying Orrin, paying the Pale Hand. Highmoor. It is always Highmoor.']],
       [['say', 'Dask', 'Orrin and Sons keeps the Pale Hand\'s books. Highmoor next. It is always Highmoor.']]],
-    ['note', 'That night Karrow Hold feasts the four of you, and the skalds sing until the fire is ash.'],
+    ['note', 'That night Karrow Hold feasts the four of you, and the skalds sing until the fire is ash.'], ['time', 'night'],
     ['run', 'camp3'],
     ['run', 'ch3stinger']
   ];

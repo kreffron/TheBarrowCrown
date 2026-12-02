@@ -150,7 +150,7 @@ G.cmd = async function (c, ctx) {
       if (!G.has('campkit')) { await UI.say(null, 'A good place to make camp, if you had a Camp Kit. Shops sell them; you can carry two.'); break; }
       const i = await UI.choice(null, 'Make camp here? It uses a Camp Kit (you have ' + G.has('campkit') + ') and restores everyone fully.', ['Make camp', 'Not now']);
       if (i !== 0) break;
-      G.give('campkit', -1); G.setFlag(k, 1); Hunt.rested();
+      G.give('campkit', -1); G.setFlag(k, 1); Hunt.rested(); G.dawn();   // you wake at daybreak
       await UI.fade(true, 400); G.healAll(); G.audio.sfx('rest'); await G.sleep(1200); G.save(); await UI.fade(false, 400);
       const lines = G.D.campTalk || [], pool = lines.filter(l => !l[0] || G.cond(l[0]));
       if (pool.length) { const l = G.pick(pool); await UI.say(l[1], l[2]); }
@@ -160,13 +160,14 @@ G.cmd = async function (c, ctx) {
     case 'inn': {                                                      // ['inn', cost]
       S.gold = Math.max(0, S.gold - (c[1] || 0));
       for (const f of Object.keys(S.flags)) if (f.startsWith('campUsed.') || f.startsWith('busk.')) delete S.flags[f];   // campsites can be used again
-      Hunt.rested();
+      Hunt.rested(); G.dawn();
       await UI.fade(true, 400); G.healAll();
       S.respawn = { map: S.map, x: S.x, y: S.y }; S.respawnCh = Math.max(S.respawnCh || 1, G.flag('chapter') || 1);
       G.audio.sfx('rest'); await G.sleep(1400); G.save(); await UI.fade(false, 400);
       await G.innTalk();
       break;
     }
+    case 'time': G.setTime(c[1]); break;                                // ['time', 'dawn'|'day'|'dusk'|'night']: a story scene sets the hour
     case 'shop': await Menu.shop(c[1]); break;
     case 'warp': await Field.enter(c[1], c[2], { dir: c[3] }); break;  // ['warp', map, marker, dir?]
     case 'remove': G.setFlag('x.' + (c[1] || (ctx.thing && ctx.thing.key))); break;

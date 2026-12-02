@@ -145,7 +145,11 @@
     await B.hurt(u, dmg, { kind: 'fire', text: u.name + (why || ' is caught in the flames') + ' for ' + dmg + '.' });
   };
   // Weather by place: rain on the coast and in the fen, snow in the frost, embers on the wind in the Ashlands.
-  B.weather = () => B.CLASSIC ? null : ({ beach: 'rain', fen: 'rain', snow: 'snow', ash: 'embers' })[B.bg] || null;
+  // a fight takes the weather of the map it happens on, where that is rolled (D.weatherChance); otherwise its setting's
+  B.weather = () => { if (B.CLASSIC) return null;
+    const m = typeof Field !== 'undefined' && Field.map, rolled = m && (G.D.weatherChance || {})[m.id];
+    if (rolled) return ({ rain: 'rain', snow: 'snow', ash: 'embers' })[Field.wxNow()] || null;
+    return ({ beach: 'rain', fen: 'rain', snow: 'snow', ash: 'embers' })[B.bg] || null; };
   B.WEATHER_TEXT = {
     rain: 'Rain. Fires burn out fast, and a powder keg is too damp to light by hand (a shot or a spell still sets one off).',
     snow: 'Snow is falling. Long shots, more than 4 squares, are at -2, and the ground is icy in places.',

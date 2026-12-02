@@ -4,6 +4,14 @@
   const D = G.D;
   D.kindNames = { giant: 'Giant' };
   D.weather = { thornwood: 'leaves', mill: 'leaves', mirefen: 'rain', karrow: 'snow', frostpass: 'snow', falls: 'snow', highmoor: 'rain', ashfall: 'ash', ashroad: 'ash', icehalls: 'snow' };
+  // On these maps the weather is rolled each time you arrive (Field.load): each [kind, chance]; anything left over is a
+  // clear day. 'fog' is the drifting fog (Field.air). Maps not listed keep D.weather above, every time.
+  D.weatherChance = {
+    brackenford: [['rain', 0.2]], v_road: [['leaves', 0.3], ['rain', 0.15]], thornwood: [['leaves', 0.55], ['rain', 0.15]], mill: [['leaves', 0.5], ['rain', 0.15]],
+    saltmere: [['rain', 0.4], ['fog', 0.15]], tidemill: [['rain', 0.3], ['fog', 0.25]], mirefen: [['rain', 0.5], ['fog', 0.35]], wreck: [['rain', 0.3], ['fog', 0.2]], saltpans: [['rain', 0.25], ['fog', 0.15]],
+    v_snowroad: [['snow', 0.5]], karrow: [['snow', 0.75]], frostpass: [['snow', 0.75]], falls: [['snow', 0.75]], icehalls: [['snow', 0.75]],
+    highmoor: [['rain', 0.45], ['fog', 0.2]]
+  };
   D.banter = [
     // Chapter 1
     { id: 'thorn1', map: 'thornwood', if: 'joined', lines: [['Finch', 'Lovely wood. Lovely, lovely wood. Is that a wolf?'], ['Runa', 'That is a stump.'], ['Finch', 'Lovely stump.']] },

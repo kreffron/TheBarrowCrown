@@ -97,6 +97,10 @@ html, body { margin: 0; height: 100%; background: #07060b; color: #f4f1e6; overf
 .sumrow { margin-bottom: 5rem; }
 .sv { display: inline-block; width: 104rem; font-size: 8rem; white-space: nowrap; }
 .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 4rem; margin: 2rem 0 4rem; font-size: 8rem; }
+.sheethead { display: flex; gap: 6rem; align-items: center; margin-bottom: 2rem; }
+.sheethead > div { flex: 1; min-width: 0; } .sheethead .sumhead { margin-bottom: 2rem; } .sheethead .stats { margin: 0; display: flex; gap: 0 9rem; }
+.sheetport { width: 40rem; height: 48rem; object-fit: cover; object-position: 50% 20%; border-radius: 3rem; border: 1rem solid #3a3f6c; flex: none; box-shadow: 0 1rem 3rem rgba(0,0,0,.45); }
+.stats > span { white-space: nowrap; }
 .pane .dim { font-size: 8rem; line-height: 11rem; margin-top: 2rem; }
 .chron { font-size: 8rem; line-height: 11rem; }
 .dim.gold { color: #e8c14a; }
@@ -266,8 +270,8 @@ body.touch.side .abtn .pb[data-btn=b] { margin-right: 52px; }
 @keyframes chPan { from { transform: scale(1.06); } to { transform: scale(1); } }
 /* biographies */
 .biohead { display: flex; gap: 5rem; align-items: center; margin-bottom: 4rem; }
-.biohead img { width: 30rem; height: 30rem; border-radius: 3rem; border: 1rem solid #3a3f6c; background: radial-gradient(circle at 50% 35%, #3a4478, #141a38 75%); flex: none; }
-.biohead.big img { width: 44rem; height: 44rem; }
+.biohead img { width: 30rem; height: 36rem; object-fit: cover; object-position: 50% 20%; border-radius: 3rem; border: 1rem solid #3a3f6c; background: radial-gradient(circle at 50% 35%, #3a4478, #141a38 75%); flex: none; }
+.biohead.big img { width: 46rem; height: 56rem; }
 .biohead .sumhead { margin: 0; }
 .biotext { font-size: 7.6rem; line-height: 10rem; margin-bottom: 3rem; }
 .hb .hb-hero { display: flex; align-items: center; gap: 5rem; }
@@ -2116,9 +2120,18 @@ Field.thingGfx = function (th) {
   if (d.type === 'sign') return d.gfx || 'sign';
   return d.gfx;
 };
+// Weather: drifting snow, ash, rain or leaves over some outdoor maps. Where D.weatherChance lists the map it is rolled
+// on arrival (Field.wxRoll, by Math.random so it never touches the game's own dice); otherwise D.weather, always.
+Field.wxNow = function () { const m = Field.map; if (!m) return null; const ch = (G.D.weatherChance || {})[m.id];
+  if (!ch) return (G.D.weather || {})[m.id] || null;
+  if (!Field.wxRoll || Field.wxRoll.map !== m) { let r = Math.random(), kind = null; for (const [k, p] of ch) { if (r < p) { kind = k; break; } r -= p; } Field.wxRoll = { map: m, kind }; }
+  return Field.wxRoll.kind; };
 // Weather: drifting snow, ash, rain or leaves over some outdoor maps (D.weather[mapId]).
 Field.weather = function (c) {
-  const kind = (G.D.weather || {})[Field.map.id]; if (!kind || G.fast) return;
+  const kind = Field.wxNow(); if (!kind || G.fast) return;
+  if (kind === 'fog') {                               // a foggy day: a pale wash over everything, banks of it drifting (the banks are Field.air's fog)
+    const t = G.time / 9000, g = c.createLinearGradient(0, 0, G.W, G.H); g.addColorStop(0, 'rgba(205,210,220,.30)'); g.addColorStop(0.5 + Math.sin(t) * 0.2, 'rgba(205,210,220,.16)'); g.addColorStop(1, 'rgba(205,210,220,.30)');
+    c.fillStyle = g; c.fillRect(0, 0, G.W, G.H); return; }
   const W = G.W, H = G.H, now = G.time, dt = Math.min(60, now - (Field.wxT || now)); Field.wxT = now;
   if (Field.wxKind !== kind) { Field.wxKind = kind; Field.wx = []; for (let i = 0; i < (kind === 'rain' ? 110 : kind === 'snow' ? 90 : 60); i++) Field.wx.push({ x: Math.random() * W, y: Math.random() * H, s: 0.5 + Math.random(), p: Math.random() * 6.28 }); }
   const S = { snow: [0.012, 0.03], ash: [0.008, 0.018], rain: [-0.05, 0.22], leaves: [0.02, 0.025] }[kind];
@@ -2130,7 +2143,7 @@ Field.weather = function (c) {
     else if (kind === 'rain') { c.strokeStyle = 'rgba(190,210,245,.5)'; c.lineWidth = 1; c.beginPath(); c.moveTo(q.x, q.y); c.lineTo(q.x - 1.5, q.y + 5); c.stroke(); }
     else { c.fillStyle = q.s > 1 ? '#c87a2a' : '#a8a03a'; const a = Math.sin(q.p * 2); c.fillRect(q.x | 0, q.y | 0, a > 0 ? 2 : 1, a > 0 ? 1 : 2); }
   }
-  if (kind === 'ash' || kind === 'rain') { c.fillStyle = kind === 'ash' ? 'rgba(90,50,30,.08)' : 'rgba(30,40,70,.08)'; c.fillRect(0, 0, W, H); }
+  if (kind === 'ash' || kind === 'rain') { c.fillStyle = kind === 'ash' ? 'rgba(90,50,30,.08)' : 'rgba(30,40,70,.14)'; c.fillRect(0, 0, W, H); }
 };
 Field.draw = function (c) {
   const m = Field.map, p = Field.p, T = 16;
@@ -2145,6 +2158,7 @@ Field.draw = function (c) {
     cy = Field.cam[1] * T + 8 - G.H / 2;
   }
   cx = Math.round(cx); cy = Math.round(cy);
+  Field.view = [cx, cy];                           // fieldlook.js reads it to know which square a tile is
   if (Field.shakeT > 0) { cx += G.ri(-2, 2); cy += G.ri(-2, 2); }
   const x0 = Math.max(0, Math.floor(cx / T)), y0 = Math.max(0, Math.floor(cy / T));
   const x1 = Math.min(m.w - 1, Math.floor((cx + G.W) / T)), y1 = Math.min(m.h - 1, Math.floor((cy + G.H) / T));
@@ -2211,6 +2225,7 @@ Field.draw = function (c) {
     if (o.th && !o.g) { const k = Field.questMark(o.th); if (k) Field.drawMark(c, k, o.x, o.y - 4); }
     else if (o.th && o.th.def.type === 'sign') { const k = Field.questMark(o.th); if (k) Field.drawMark(c, k, o.x, o.y - 4); }
   }
+  if (Field.afterThings) Field.afterThings(c, cx, cy);   // chimneys and their smoke (fieldlook.js)
   Field.drawClues(c, cx, cy);
   Field.drawPrompt(c, cx, cy);
   Field.weather(c);
@@ -2223,6 +2238,7 @@ Field.draw = function (c) {
     Field.drawDark(c, m, gx, gy, cx, cy);                // the dark, with holes round the party and every lamp
   }
   else if (m.indoor) Field.drawIndoor(c, m, cx, cy);   // warm light round hearths and lamps, dimmer corners
+  if (Field.skyFx) Field.skyFx(c, cx, cy, ppx - cx + 8, ppy - cy + 6);   // the time of day (src/daynight.js)
   Field.hud(false, ppx - cx, ppy - cy);
   // emote bubbles (cutscenes)
   Field.emotes = Field.emotes.filter(e => G.time - e.t < 1100);
@@ -3265,7 +3281,7 @@ G.cmd = async function (c, ctx) {
       if (!G.has('campkit')) { await UI.say(null, 'A good place to make camp, if you had a Camp Kit. Shops sell them; you can carry two.'); break; }
       const i = await UI.choice(null, 'Make camp here? It uses a Camp Kit (you have ' + G.has('campkit') + ') and restores everyone fully.', ['Make camp', 'Not now']);
       if (i !== 0) break;
-      G.give('campkit', -1); G.setFlag(k, 1); Hunt.rested();
+      G.give('campkit', -1); G.setFlag(k, 1); Hunt.rested(); G.dawn();   // you wake at daybreak
       await UI.fade(true, 400); G.healAll(); G.audio.sfx('rest'); await G.sleep(1200); G.save(); await UI.fade(false, 400);
       const lines = G.D.campTalk || [], pool = lines.filter(l => !l[0] || G.cond(l[0]));
       if (pool.length) { const l = G.pick(pool); await UI.say(l[1], l[2]); }
@@ -3275,13 +3291,14 @@ G.cmd = async function (c, ctx) {
     case 'inn': {                                                      // ['inn', cost]
       S.gold = Math.max(0, S.gold - (c[1] || 0));
       for (const f of Object.keys(S.flags)) if (f.startsWith('campUsed.') || f.startsWith('busk.')) delete S.flags[f];   // campsites can be used again
-      Hunt.rested();
+      Hunt.rested(); G.dawn();
       await UI.fade(true, 400); G.healAll();
       S.respawn = { map: S.map, x: S.x, y: S.y }; S.respawnCh = Math.max(S.respawnCh || 1, G.flag('chapter') || 1);
       G.audio.sfx('rest'); await G.sleep(1400); G.save(); await UI.fade(false, 400);
       await G.innTalk();
       break;
     }
+    case 'time': G.setTime(c[1]); break;                                // ['time', 'dawn'|'day'|'dusk'|'night']: a story scene sets the hour
     case 'shop': await Menu.shop(c[1]); break;
     case 'warp': await Field.enter(c[1], c[2], { dir: c[3] }); break;  // ['warp', map, marker, dir?]
     case 'remove': G.setFlag('x.' + (c[1] || (ctx.thing && ctx.thing.key))); break;
@@ -5693,7 +5710,11 @@ B.drawVfx = function (c) {
     await B.hurt(u, dmg, { kind: 'fire', text: u.name + (why || ' is caught in the flames') + ' for ' + dmg + '.' });
   };
   // Weather by place: rain on the coast and in the fen, snow in the frost, embers on the wind in the Ashlands.
-  B.weather = () => B.CLASSIC ? null : ({ beach: 'rain', fen: 'rain', snow: 'snow', ash: 'embers' })[B.bg] || null;
+  // a fight takes the weather of the map it happens on, where that is rolled (D.weatherChance); otherwise its setting's
+  B.weather = () => { if (B.CLASSIC) return null;
+    const m = typeof Field !== 'undefined' && Field.map, rolled = m && (G.D.weatherChance || {})[m.id];
+    if (rolled) return ({ rain: 'rain', snow: 'snow', ash: 'embers' })[Field.wxNow()] || null;
+    return ({ beach: 'rain', fen: 'rain', snow: 'snow', ash: 'embers' })[B.bg] || null; };
   B.WEATHER_TEXT = {
     rain: 'Rain. Fires burn out fast, and a powder keg is too damp to light by hand (a shot or a spell still sets one off).',
     snow: 'Snow is falling. Long shots, more than 4 squares, are at -2, and the ground is icy in places.',
@@ -6074,8 +6095,10 @@ B.drawVfx = function (c) {
   // embers in the ash country, sea-mist on the coast.
   Field.airKind = function (m) {
     const d = m.def, id = m.id;
-    if (G.D.weather && G.D.weather[id] === 'rain' && (d.bg === 'fen' || d.ground === 'marsh' || d.ground === 'mud')) return 'fog';
-    if (G.D.weather && G.D.weather[id]) return null;
+    const wx = Field.wxNow ? Field.wxNow() : (G.D.weather || {})[id];
+    if (wx === 'fog') return 'fog';                                             // a foggy day, rolled on arrival
+    if (wx === 'rain' && (d.bg === 'fen' || d.ground === 'marsh' || d.ground === 'mud')) return 'fog';
+    if (wx) return null;
     if (d.bg === 'fen' || d.ground === 'marsh' || d.ground === 'mud') return 'fog';
     if (d.bg === 'beach' || d.ground === 'sand') return 'mist';
     if (d.bg === 'ash' || d.ground === 'ash') return 'embers';
@@ -6088,8 +6111,8 @@ B.drawVfx = function (c) {
     const m = Field.map; if (!m || G.fast || G.opts.air === false) return;
     const kind = Field.airKind(m); if (!kind) return;
     const now = G.time, dt = Math.min(60, now - (Field.airT || now)); Field.airT = now;
-    if (Field.airKey !== m.id) {
-      Field.airKey = m.id; Field.airQ = [];
+    if (Field.airKey !== m.id + kind) {
+      Field.airKey = m.id + kind; Field.airQ = [];
       const n = { fog: 14, mist: 9, dust: 34, pollen: 26, embers: 30 }[kind];
       for (let i = 0; i < n; i++) Field.airQ.push({ x: Math.random() * (G.W + 120) - 60, y: Math.random() * (G.H + 60) - 30, s: 0.5 + Math.random(), p: Math.random() * 7 });
     }
@@ -6158,6 +6181,123 @@ B.drawVfx = function (c) {
       }
       c.restore();
     }
+  };
+})();
+
+/* ===== src/fieldlook.js ===== */
+/* The look of the world outside a fight: soft shadows under trees, bushes and barrels; trees in a few shades, some a
+   little taller, swaying gently; houses with roofs of different stuff (red tile, slate, thatch, brown tile, grey stone;
+   a port takes slate, stone and thatch) and a chimney with smoke. Drawn around G.gfx.drawTile / drawThing and
+   Field.afterThings; tinted tiles are made once and kept. */
+(function () {
+  const hsh = (x, y) => { let n = (x * 374761393 + y * 668265263) | 0; n = Math.imul(n ^ (n >>> 13), 1274126177); return (n ^ (n >>> 16)) >>> 0; };
+  const gfx = G.gfx, dt0 = gfx.drawTile, dth0 = gfx.drawThing, cache = {};
+  // a tile drawn once through a filter onto its own little canvas
+  function tinted(id, hash, key, filter) {
+    const t = gfx.tiles[id]; if (!t) return null; const vi = t.v > 1 ? (hash || 0) % t.v : 0, k = id + '|' + vi + '|' + key;
+    if (cache[k] !== undefined) return cache[k];
+    const cv = document.createElement('canvas'); cv.width = 16; cv.height = 16; const c = cv.getContext('2d');
+    if (typeof c.filter !== 'string') return (cache[k] = null);        // no canvas filters here: plain tiles
+    c.filter = filter; dt0(c, id, 0, 0, hash); return (cache[k] = cv);
+  }
+  const TREES = /^(tree|pine|deadtree|birch)$/, LOW = /^(bush|shrub)$/;
+  const SHADE = ['brightness(.86) saturate(.95)', 'hue-rotate(-5deg) brightness(.94)', 'none', 'hue-rotate(4deg) brightness(1.04) saturate(1.06)', 'brightness(1.1) saturate(.92)'];
+  const ROOFS = ['none', 'grayscale(.55) hue-rotate(195deg) brightness(.95)', 'sepia(.7) hue-rotate(5deg) saturate(1.1) brightness(1.2)', 'hue-rotate(12deg) saturate(.5) brightness(.7)', 'grayscale(.85) brightness(.85)'];
+  const PORTS = /^(saltmere|tidemill|saltpans|smugglers|wreck|seacave|mirefen)$/;
+  // each house's roof, found once per map: which squares, and where its chimney goes
+  let regMap = null, REG = null;
+  function regions() { const m = Field.map; if (regMap === m) return REG; regMap = m; REG = { at: {}, list: [] };
+    for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) { if (m.t[y][x] !== 'roof' || REG.at[x + ',' + y] != null) continue;
+      const id = REG.list.length, q = [[x, y]], cells = []; REG.at[x + ',' + y] = id;
+      while (q.length) { const [a, b] = q.pop(); cells.push([a, b]);
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = a + dx, ny = b + dy; if (nx < 0 || ny < 0 || nx >= m.w || ny >= m.h || m.t[ny][nx] !== 'roof' || REG.at[nx + ',' + ny] != null) continue; REG.at[nx + ',' + ny] = id; q.push([nx, ny]); } }
+      const xs = cells.map(c => c[0]), ys = cells.map(c => c[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys);
+      const pal = PORTS.test(m.id) ? [1, 1, 4, 2][hsh(id, 9) % 4] : [0, 0, 2, 3, 1][hsh(id + m.w, 3) % 5];
+      REG.list.push({ x0, x1, y0, pal, chim: x1 - x0 >= 2 ? x0 + Math.round((x1 - x0) * (0.25 + (hsh(id, 5) % 50) / 100)) : null }); }
+    return REG; }
+  const outdoors = () => Field.map && !Field.map.indoor && !Field.map.def.dark;
+  gfx.drawTile = function (c, id, x, y, hash) {
+    if (G.scene !== 'field' || !Field.map || !Field.view || !outdoors()) return dt0.apply(this, arguments);
+    const mx = Math.round((x + Field.view[0]) / 16), my = Math.round((y + Field.view[1]) / 16);
+    if (TREES.test(id) || LOW.test(id)) {
+      const k = hsh(mx, my), tree = TREES.test(id);
+      c.fillStyle = 'rgba(10,30,10,.36)'; c.beginPath(); c.ellipse(x + 10, y + 14.5, tree ? 8 : 5.5, 2.6, 0, 0, 7); c.fill();   // a soft shadow, cast a little to the right
+      const cv = tinted(id, hash, 's' + (k % 5), SHADE[k % 5]);
+      c.save(); const sw = Math.sin(G.time / 900 + (k % 17)) * (tree ? 0.035 : 0.02);           // the sway: the top moves, the foot stays
+      c.translate(x + 8, y + 15); c.transform(1, 0, sw, 1, 0, 0); if (tree && k % 4 === 0) c.scale(1.07, 1.1); c.translate(-(x + 8), -(y + 15));
+      if (cv) c.drawImage(cv, x, y); else dt0.call(this, c, id, x, y, hash); c.restore(); return;
+    }
+    if (id === 'roof') { const R = regions(), rid = R.at[mx + ',' + my]; if (rid != null && R.list[rid].pal) { const cv = tinted(id, hash, 'r' + R.list[rid].pal, ROOFS[R.list[rid].pal]); if (cv) { c.drawImage(cv, x, y); return; } } }
+    return dt0.apply(this, arguments);
+  };
+  gfx.drawThing = function (c, id, x, y) {
+    if (G.scene === 'field' && outdoors() && /^(barrel|crate|cart|stall|pot|sack|boat)/.test(id)) { c.fillStyle = 'rgba(0,0,0,.25)'; c.beginPath(); c.ellipse(x + 9, y + 14.5, 6, 2, 0, 0, 7); c.fill(); }
+    return dth0.apply(this, arguments);
+  };
+  // chimneys, with smoke drifting up and off with the wind
+  Field.afterThings = function (c, cx, cy) {
+    if (!outdoors()) return; const t = G.time;
+    for (const [i, g] of regions().list.entries()) { if (g.chim == null) continue; const x = g.chim * 16 - cx, y = g.y0 * 16 - cy;
+      if (x < -30 || x > G.W + 30 || y < -50 || y > G.H + 20) continue;
+      c.fillStyle = '#5a5058'; c.fillRect(x + 4, y - 7, 8, 12); c.fillStyle = '#7a7078'; c.fillRect(x + 3, y - 9, 10, 3); c.fillStyle = '#2a2228'; c.fillRect(x + 5, y - 8, 6, 1);
+      c.fillStyle = 'rgba(0,0,0,.18)'; c.fillRect(x + 12, y - 6, 2, 11);
+      if (G.fast) continue;
+      for (let n = 0; n < 5; n++) { const p = (t / 2600 + n / 5 + i * 0.13) % 1, sx = x + 8 + Math.sin(p * 5 + i) * 3 + p * 10, sy = y - 10 - p * 34;
+        c.fillStyle = 'rgba(210,210,220,' + (0.42 * (1 - p)) + ')'; c.beginPath(); c.arc(sx, sy, 2 + p * 5, 0, 7); c.fill(); } }
+  };
+})();
+
+/* ===== src/daynight.js ===== */
+/* Day and night. A 24-minute clock, one minute to the hour, that runs only while you are walking about (not in fights,
+   menus or talk): daybreak 1.5 minutes (05:00-06:30), day 15 (06:30-21:30), dusk 1.5 (21:30-23:00), night 6 (23:00-05:00).
+   G.S.clock holds the minutes into the day, counted from daybreak. Resting at an inn or camp wakes you at daybreak;
+   a story scene can set the hour with ['time', 'dawn'|'day'|'dusk'|'night']. Outdoors only: indoors, dungeons and caves
+   have no sky. Night is a cool blue with lit windows, glowing lamps, a lantern round the party and fireflies in the
+   green; dusk is amber-rose and daybreak pink-gold. A fight outdoors at night takes the night backdrop. */
+(function () {
+  const DAY = 24, DAWN = 1.5, DAYLEN = 15, DUSK = 1.5;        // minutes; the night is what is left (6)
+  const START = { dawn: 0, day: 4, dusk: DAWN + DAYLEN, night: DAWN + DAYLEN + DUSK + 0.5 };
+  G.clock = () => { const S = G.S; if (!S) return START.day; if (S.clock == null) S.clock = START.day; return ((S.clock % DAY) + DAY) % DAY; };
+  G.setTime = k => { if (G.S && START[k] != null) G.S.clock = START[k]; };
+  G.dawn = () => G.setTime('dawn');
+  // how dark it is (0 day .. 1 night) and how warm the light is, and which part of the day
+  G.sky = () => { const t = G.clock();
+    if (t < DAWN) { const u = t / DAWN; return { phase: 'dawn', k: 1 - u, warm: Math.sin(Math.PI * u), tint: [255, 200, 214] }; }
+    if (t < DAWN + DAYLEN) return { phase: 'day', k: 0, warm: 0 };
+    if (t < DAWN + DAYLEN + DUSK) { const u = (t - DAWN - DAYLEN) / DUSK; return { phase: 'dusk', k: u, warm: Math.sin(Math.PI * u), tint: [240, 146, 96] }; }
+    return { phase: 'night', k: 1, warm: 0 }; };
+  G.isNight = () => G.sky().k > 0.6;
+  G.hourText = () => { const h = (G.clock() + 5) % 24, hh = Math.floor(h), mm = Math.floor((h - hh) * 60); return (hh < 10 ? '0' : '') + hh + ':' + (mm < 10 ? '0' : '') + mm; };
+  // the clock runs while you walk about
+  const up0 = Field.update; Field.update = function (dt) { const r = up0.apply(this, arguments);
+    if (G.S && G.scene === 'field' && !(G.modals && G.modals.length) && !Field.cutscene && dt > 0 && dt < 500) G.S.clock = G.clock() + dt / 60000;
+    return r; };
+  const NIGHT = [64, 78, 136], hsh = (x, y) => (Math.imul(x * 73856093 ^ y * 19349663, 2654435761) >>> 0);
+  Field.skyFx = function (c, cx, cy, px, py) {
+    const m = Field.map; if (!m || m.indoor || m.def.dark || m.def.night || G.opts.daynight === false) return;
+    const s = G.sky(), k = s.k; if (k <= 0.001 && !s.warm) return;
+    // the light: day white toward night blue, warmed through dusk and daybreak; pale ground (sand, stone) a shade darker
+    const pale = /sand|stone|cobble|snow/.test(m.def.ground || '') ? 0.86 : 1;
+    const col = [0, 1, 2].map(i => { let v = 255 + (NIGHT[i] - 255) * k; if (s.warm) v += (s.tint[i] - v) * s.warm * 0.7; return Math.round(v * (1 - (1 - pale) * k)); });
+    c.save(); c.globalCompositeOperation = 'multiply'; c.fillStyle = 'rgb(' + col.join(',') + ')'; c.fillRect(0, 0, G.W, G.H); c.restore();
+    if (s.warm > 0.05) { const g = c.createLinearGradient(0, 0, 0, G.H), dawn = s.phase === 'dawn';   // a low sun: light from the east at daybreak, the west at dusk
+      const lg = dawn ? c.createLinearGradient(G.W, 0, 0, G.H) : c.createLinearGradient(0, 0, G.W, G.H);
+      lg.addColorStop(0, 'rgba(' + (dawn ? '255,214,150' : '255,140,70') + ',' + (0.22 * s.warm) + ')'); lg.addColorStop(0.6, 'rgba(255,170,110,0)');
+      c.save(); c.globalCompositeOperation = 'lighter'; c.fillStyle = lg; c.fillRect(0, 0, G.W, G.H); c.restore(); }
+    if (k < 0.05) return;
+    const t = G.time, glow = (x, y, r, rgb, a) => { const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, 'rgba(' + rgb + ',' + a + ')'); g.addColorStop(1, 'rgba(' + rgb + ',0)'); c.fillStyle = g; c.fillRect(x - r, y - r, 2 * r, 2 * r); };
+    c.save(); c.globalCompositeOperation = 'lighter';
+    if (m.winTiles == null) { m.winTiles = []; for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) if (/^(window|stonewin)$/.test(m.t[y][x])) m.winTiles.push([x, y]); }
+    for (const [x, y] of m.winTiles) { const sx = x * 16 - cx + 8, sy = y * 16 - cy + 8; if (sx < -40 || sx > G.W + 40 || sy < -40 || sy > G.H + 40) continue;
+      const f = 0.9 + Math.sin(t / 700 + x * 3 + y) * 0.06; glow(sx, sy, 9, '255,200,110', 0.75 * k * f); glow(sx, sy + 14, 26, '255,170,80', 0.32 * k * f); }
+    if (Field.drawGlow && Field.lightsInView) Field.drawGlow(c, Field.lightsInView(cx, cy), 0.75 * k);
+    if (!Field.hideP) glow(px, py, 46, '255,190,120', 0.26 * k);            // the party's lantern
+    c.restore();
+    if (G.fast || !(/forest/.test(m.def.bg || '') || m.def.ground === 'grass')) return;
+    c.save(); c.globalCompositeOperation = 'lighter';                         // fireflies in the green
+    for (let i = 0; i < 26; i++) { const a = i * 2.39996, bx = (hsh(i, 1) % G.W) + Math.sin(t / 2100 + a) * 18, by = (hsh(i, 2) % G.H) + Math.cos(t / 1700 + a) * 12, on = Math.max(0, Math.sin(t / 600 + a * 3)) * k; if (on <= 0.05) continue;
+      glow(bx, by, 5, '210,255,140', 0.8 * on); c.fillStyle = 'rgba(240,255,190,' + on + ')'; c.fillRect(bx, by, 1, 1); }
+    c.restore();
   };
 })();
 
@@ -6894,7 +7034,7 @@ B.drawVfx = function (c) {
     town: [['rgba(255,240,210,.06)', 'rgba(0,0,0,.04)'], [0, 0]], city: [['rgba(255,240,210,.06)', 'rgba(0,0,0,.05)'], [0, 0]],
     night: [['rgba(40,60,130,.24)', 'rgba(20,30,70,.20)'], ['rgba(170,200,255,.12)', 0]]
   };
-  const envOf = () => { const d = typeof Field !== 'undefined' && Field.map && Field.map.def && Field.map.def.night; return d ? 'night' : B.bg; };
+  const envOf = () => { const d = typeof Field !== 'undefined' && Field.map && Field.map.def && (Field.map.def.night || (G.isNight && G.isNight() && !Field.map.indoor && !Field.map.def.dark)); return d ? 'night' : B.bg; };
   const litCache = new WeakMap();
   B.envLit = function (src) {
     const env = envOf(), E = ENV[env]; if (!E || G.opts.figures === 'classic') return src;
@@ -12112,7 +12252,7 @@ Menu.close = function () {
 Menu.summary = function () {
   const S = G.S, T = G.D.xpTable;
   const pr = G.xpProgress();
-  let h = '<div class="sumhead">Level ' + S.level + ' ' + UI.bar(pr.have, pr.need, pr.capped ? 'bank' : 'xp') + (pr.capped ? 'the highest level' : pr.toGo + ' XP to ' + pr.next) + ' &nbsp; <span class="gold">' + S.gold + ' gold</span></div>';
+  let h = '<div class="sumhead">Level ' + S.level + ' ' + UI.bar(pr.have, pr.need, pr.capped ? 'bank' : 'xp') + (pr.capped ? 'the highest level' : pr.toGo + ' XP to ' + pr.next) + ' &nbsp; <span class="gold">' + S.gold + ' gold</span>' + (G.hourText && G.opts.daynight !== false ? ' &nbsp; <span class="dim">' + ({ dawn: '☀ ', day: '☀ ', dusk: '☾ ', night: '☾ ' })[G.sky().phase] + G.hourText() + '</span>' : '') + '</div>';
   for (const m of S.party) {
     const st = G.stats(m);
     h += '<div class="sumrow"><div class="sn"><b style="color:' + G.D.speakers[st.name] + '">' + st.name + '</b> <span class="dim">' + st.cls + '</span></div>' +
@@ -12204,9 +12344,12 @@ Menu.guide = async function () {
 Menu.sheet = function (m) {
   const st = G.stats(m), I = G.D.items;
   const g = s => m.gear[s] ? I[m.gear[s]].name : '—';
-  return '<div class="sumhead"><b style="color:' + G.D.speakers[st.name] + '">' + st.name + '</b> — ' + st.cls + ', level ' + st.level + '</div>' +
-    '<div class="stats"><span>HP ' + m.hp + '/' + st.maxHp + '</span><span>' + st.res + ' ' + m.sp + '/' + st.maxSp + '</span><span>AC ' + st.ac + '</span>' +
-    '<span>Attack +' + st.atk + '</span><span>Damage ' + st.dmg + '+' + st.dmgBonus + '</span><span>Power +' + st.pow + '</span>' +
+  // a header with the hero's portrait beside their name and the numbers you check most; the rest of the sheet below
+  const face = UI.portraitOf(st.name, m.hp * 3 < st.maxHp ? 'sad' : 'usual');
+  return '<div class="sheethead">' + (face ? '<img class="sheetport" src="' + face + '">' : '') + '<div>' +
+    '<div class="sumhead"><b style="color:' + G.D.speakers[st.name] + '">' + st.name + '</b> — ' + st.cls + ', level ' + st.level + '</div>' +
+    '<div class="stats big"><span>HP ' + m.hp + '/' + st.maxHp + '</span><span>' + st.res + ' ' + m.sp + '/' + st.maxSp + '</span><span>AC ' + st.ac + '</span></div></div></div>' +
+    '<div class="stats"><span>Attack +' + st.atk + '</span><span>Damage ' + st.dmg + '+' + st.dmgBonus + '</span><span>Power +' + st.pow + '</span>' +
     '<span>Save +' + st.save + '</span><span>Speed +' + st.spd + '</span><span>' + st.skill + ' +' + st.skillBonus + '</span></div>' +
     '<div class="dim">Weapon: ' + g('weapon') + '<br>Armour: ' + g('armor') + '<br>Charm: ' + g('charm') + '</div>' +
     (G.S.boons && G.S.boons[m.id] ? '<div class="dim gold">Boons: ' + Object.keys(G.S.boons[m.id]).map(k => (G.STATNAMES[k] || k) + ' +' + G.S.boons[m.id][k]).join(', ') + '</div>' : '') +
@@ -13003,6 +13146,8 @@ Menu.shop = async function (shopId) {
   Menu.bioParas = e => e.paras.filter(([c]) => cond(c)).map(p => p[1]);
   Menu.bioNew = e => Menu.bioParas(e).length > G.flag('bio.' + e.id);
   Menu.bioFace = e => {
+    // the painted oil portrait when there is one (by any name they are met under, or the hero's own), else the figure's face
+    const oil = G.D.portraitOil; if (oil && G.opts.portraits !== false) for (const n of [pick(e.name)].concat(e.meet || [])) { const id = oil.who[n] || (oil.img[e.id + '|usual'] ? e.id : null); if (id && oil.img[id + '|usual']) return oil.img[id + '|usual']; }
     const s = e.sprite || (UI.portraitMap && UI.portraitMap()[(e.meet || [])[0]]);
     if (!s || !B.faceURL) return '';
     try { return B.faceURL(s, ['runa', 'dask', 'maren', 'finch'].includes(s) ? 0 : 2); } catch (err) { return ''; }
@@ -14801,7 +14946,7 @@ window.addEventListener('load', function () {
       ['anim', 'opening'], ['set', 'cs.out'], ['set', 'cs.vgone'],
       // The heroes
       ['scene', 'tavern', 'p', 'up'],
-      ['note', 'Brackenford. The Crooked Lantern. Evening.'],
+      ['note', 'Brackenford. The Crooked Lantern. Evening.'], ['time', 'dusk'],
       ['say', 'Finch', "...and the dragon says, 'Bard, that is the worst rhyme I have ever heard,' and I say, 'Then you must hear my second verse.'"],
       ['say', 'Dask', 'You have never met a dragon.'],
       ['say', 'Finch', "I have met a dragon's tax collector, which I maintain is worse."],
@@ -14942,7 +15087,7 @@ window.addEventListener('load', function () {
       ['say', 'Maren', 'And I have a lamp to light.'],
       ['fade', 'out', 500],
       ['set', 'joined'], ['set', 'tut', 0], ['quest', 'main', 1],
-      ['card', '', 'The next morning'],
+      ['card', '', 'The next morning'], ['time', 'day'],
       ['set', 'cs.morning'],
       ['warp', 'brackenford', 'a', 'down'],
       ['say', 'Dask', "North gate is that way. The barrow is past it."],
@@ -15258,7 +15403,7 @@ window.addEventListener('load', function () {
   /* ---------- the night at the Crooked Lantern ---------- */
   D.scripts.campfire = [
     ['warp', 'tavern', 'p', 'up'],
-    ['note', 'That night the Crooked Lantern is loud with a town that has decided to stop being afraid. The four of you get the table by the fire.'],
+    ['note', 'That night the Crooked Lantern is loud with a town that has decided to stop being afraid. The four of you get the table by the fire.'], ['time', 'night'],
     ['choice', null, 'It is late, and the room is thinning out. Who does Runa sit up with?', [
       ['Dask', [
         ['say', 'Dask', "You're staring. I counted it twice. Your share's right."],
@@ -17203,7 +17348,7 @@ window.addEventListener('load', function () {
   /* ---------- the night in Saltmere ---------- */
   D.scripts.camp2 = [
     ['warp', 's_inn', 'p', 'up'],
-    ['note', 'The Gull and Lantern is quiet tonight. Saltmere is counting who came home.'],
+    ['note', 'The Gull and Lantern is quiet tonight. Saltmere is counting who came home.'], ['time', 'night'],
     ['choice', null, 'Who does Runa sit up with?', [
       ['Dask', [
         ['say', 'Dask', 'Orrin and Sons pays the Pale Hand\'s bills. Orrin and Sons holds my paper. Every road in this business runs past the same counting-house.'],
@@ -18251,7 +18396,7 @@ window.addEventListener('load', function () {
     ['gold', 300], ['xp', 450], ['quest', 'main3', 7],
     ['if', 'knowsCourt', [['say', 'Dask', 'A man at the Duke\'s court, paying Orrin, paying the Pale Hand. Highmoor. It is always Highmoor.']],
       [['say', 'Dask', 'Orrin and Sons keeps the Pale Hand\'s books. Highmoor next. It is always Highmoor.']]],
-    ['note', 'That night Karrow Hold feasts the four of you, and the skalds sing until the fire is ash.'],
+    ['note', 'That night Karrow Hold feasts the four of you, and the skalds sing until the fire is ash.'], ['time', 'night'],
     ['run', 'camp3'],
     ['run', 'ch3stinger']
   ];
@@ -20348,7 +20493,7 @@ window.addEventListener('load', function () {
   /* ---------- the night at the Silver Lantern ---------- */
   D.scripts.camp4 = [
     ['warp', 'h_inn', 'p', 'up'],
-    ['note', 'Highmoor does not sleep tonight. The four of you sit up in the corner of the Silver Lantern while the city argues outside the windows.'],
+    ['note', 'Highmoor does not sleep tonight. The four of you sit up in the corner of the Silver Lantern while the city argues outside the windows.'], ['time', 'night'],
     ['choice', null, 'Who does Runa sit up with?', [
       ['Dask', [
         ['if', 'heist=1', [['say', 'Dask', 'Wren hugged me. She has not done that since she was nine. She also told me I smell of sewer, which is fair.']],
@@ -20610,7 +20755,7 @@ window.addEventListener('load', function () {
     things: {
       x: { type: 'warp', to: 'highmoor', at: 'b', gfx: 'mat', out: 'up' },
       v: { type: 'obj', gfx: 'lockedDoor', out: 'down', script: [['if', 'q.heist=1', [
-        ['choice', null, "The door to Orrin's vault. Wren can let you in after dark.", [['Wait for dark, and go in', [['note', 'Wren slips you the night key at the eleventh bell. The counting-house is dark and ticking.'], ['warp', 'h_vault', 'u', 'down']]], ['Not yet', []]]]
+        ['choice', null, "The door to Orrin's vault. Wren can let you in after dark.", [['Wait for dark, and go in', [['time', 'night'], ['note', 'Wren slips you the night key at the eleventh bell. The counting-house is dark and ticking.'], ['warp', 'h_vault', 'u', 'down']]], ['Not yet', []]]]
       ], [['note', 'A heavy iron door behind the counter, marked PRIVATE in four languages.']]]] },
       w: {
         type: 'npc', sprite: 'wren', dir: 'down', script: [
@@ -21606,7 +21751,7 @@ window.addEventListener('load', function () {
 
   /* ---------- the last night (the healers' tent) ---------- */
   D.scripts.camp5 = [
-    ['note', 'The last night before the Hollow Barrow. Nobody in Ashfall sleeps much.'],
+    ['note', 'The last night before the Hollow Barrow. Nobody in Ashfall sleeps much.'], ['time', 'night'],
     ['choice', null, 'Who does Runa sit up with?', [
       ['Dask', [
         ['say', 'Dask', 'You know what I keep thinking? Five years ago I was a thief with a debt. Now I am a thief with friends. The debt was easier.'],
@@ -23473,6 +23618,14 @@ window.addEventListener('load', function () {
   const D = G.D;
   D.kindNames = { giant: 'Giant' };
   D.weather = { thornwood: 'leaves', mill: 'leaves', mirefen: 'rain', karrow: 'snow', frostpass: 'snow', falls: 'snow', highmoor: 'rain', ashfall: 'ash', ashroad: 'ash', icehalls: 'snow' };
+  // On these maps the weather is rolled each time you arrive (Field.load): each [kind, chance]; anything left over is a
+  // clear day. 'fog' is the drifting fog (Field.air). Maps not listed keep D.weather above, every time.
+  D.weatherChance = {
+    brackenford: [['rain', 0.2]], v_road: [['leaves', 0.3], ['rain', 0.15]], thornwood: [['leaves', 0.55], ['rain', 0.15]], mill: [['leaves', 0.5], ['rain', 0.15]],
+    saltmere: [['rain', 0.4], ['fog', 0.15]], tidemill: [['rain', 0.3], ['fog', 0.25]], mirefen: [['rain', 0.5], ['fog', 0.35]], wreck: [['rain', 0.3], ['fog', 0.2]], saltpans: [['rain', 0.25], ['fog', 0.15]],
+    v_snowroad: [['snow', 0.5]], karrow: [['snow', 0.75]], frostpass: [['snow', 0.75]], falls: [['snow', 0.75]], icehalls: [['snow', 0.75]],
+    highmoor: [['rain', 0.45], ['fog', 0.2]]
+  };
   D.banter = [
     // Chapter 1
     { id: 'thorn1', map: 'thornwood', if: 'joined', lines: [['Finch', 'Lovely wood. Lovely, lovely wood. Is that a wolf?'], ['Runa', 'That is a stump.'], ['Finch', 'Lovely stump.']] },

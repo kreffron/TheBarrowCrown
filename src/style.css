@@ -89,6 +89,10 @@ html, body { margin: 0; height: 100%; background: #07060b; color: #f4f1e6; overf
 .sumrow { margin-bottom: 5rem; }
 .sv { display: inline-block; width: 104rem; font-size: 8rem; white-space: nowrap; }
 .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 4rem; margin: 2rem 0 4rem; font-size: 8rem; }
+.sheethead { display: flex; gap: 6rem; align-items: center; margin-bottom: 2rem; }
+.sheethead > div { flex: 1; min-width: 0; } .sheethead .sumhead { margin-bottom: 2rem; } .sheethead .stats { margin: 0; display: flex; gap: 0 9rem; }
+.sheetport { width: 40rem; height: 48rem; object-fit: cover; object-position: 50% 20%; border-radius: 3rem; border: 1rem solid #3a3f6c; flex: none; box-shadow: 0 1rem 3rem rgba(0,0,0,.45); }
+.stats > span { white-space: nowrap; }
 .pane .dim { font-size: 8rem; line-height: 11rem; margin-top: 2rem; }
 .chron { font-size: 8rem; line-height: 11rem; }
 .dim.gold { color: #e8c14a; }
@@ -258,8 +262,8 @@ body.touch.side .abtn .pb[data-btn=b] { margin-right: 52px; }
 @keyframes chPan { from { transform: scale(1.06); } to { transform: scale(1); } }
 /* biographies */
 .biohead { display: flex; gap: 5rem; align-items: center; margin-bottom: 4rem; }
-.biohead img { width: 30rem; height: 30rem; border-radius: 3rem; border: 1rem solid #3a3f6c; background: radial-gradient(circle at 50% 35%, #3a4478, #141a38 75%); flex: none; }
-.biohead.big img { width: 44rem; height: 44rem; }
+.biohead img { width: 30rem; height: 36rem; object-fit: cover; object-position: 50% 20%; border-radius: 3rem; border: 1rem solid #3a3f6c; background: radial-gradient(circle at 50% 35%, #3a4478, #141a38 75%); flex: none; }
+.biohead.big img { width: 46rem; height: 56rem; }
 .biohead .sumhead { margin: 0; }
 .biotext { font-size: 7.6rem; line-height: 10rem; margin-bottom: 3rem; }
 .hb .hb-hero { display: flex; align-items: center; gap: 5rem; }

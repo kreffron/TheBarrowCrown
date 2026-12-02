@@ -229,7 +229,7 @@
   /* ---------- the night at the Silver Lantern ---------- */
   D.scripts.camp4 = [
     ['warp', 'h_inn', 'p', 'up'],
-    ['note', 'Highmoor does not sleep tonight. The four of you sit up in the corner of the Silver Lantern while the city argues outside the windows.'],
+    ['note', 'Highmoor does not sleep tonight. The four of you sit up in the corner of the Silver Lantern while the city argues outside the windows.'], ['time', 'night'],
     ['choice', null, 'Who does Runa sit up with?', [
       ['Dask', [
         ['if', 'heist=1', [['say', 'Dask', 'Wren hugged me. She has not done that since she was nine. She also told me I smell of sewer, which is fair.']],

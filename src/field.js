@@ -352,9 +352,18 @@ Field.thingGfx = function (th) {
   if (d.type === 'sign') return d.gfx || 'sign';
   return d.gfx;
 };
+// Weather: drifting snow, ash, rain or leaves over some outdoor maps. Where D.weatherChance lists the map it is rolled
+// on arrival (Field.wxRoll, by Math.random so it never touches the game's own dice); otherwise D.weather, always.
+Field.wxNow = function () { const m = Field.map; if (!m) return null; const ch = (G.D.weatherChance || {})[m.id];
+  if (!ch) return (G.D.weather || {})[m.id] || null;
+  if (!Field.wxRoll || Field.wxRoll.map !== m) { let r = Math.random(), kind = null; for (const [k, p] of ch) { if (r < p) { kind = k; break; } r -= p; } Field.wxRoll = { map: m, kind }; }
+  return Field.wxRoll.kind; };
 // Weather: drifting snow, ash, rain or leaves over some outdoor maps (D.weather[mapId]).
 Field.weather = function (c) {
-  const kind = (G.D.weather || {})[Field.map.id]; if (!kind || G.fast) return;
+  const kind = Field.wxNow(); if (!kind || G.fast) return;
+  if (kind === 'fog') {                               // a foggy day: a pale wash over everything, banks of it drifting (the banks are Field.air's fog)
+    const t = G.time / 9000, g = c.createLinearGradient(0, 0, G.W, G.H); g.addColorStop(0, 'rgba(205,210,220,.30)'); g.addColorStop(0.5 + Math.sin(t) * 0.2, 'rgba(205,210,220,.16)'); g.addColorStop(1, 'rgba(205,210,220,.30)');
+    c.fillStyle = g; c.fillRect(0, 0, G.W, G.H); return; }
   const W = G.W, H = G.H, now = G.time, dt = Math.min(60, now - (Field.wxT || now)); Field.wxT = now;
   if (Field.wxKind !== kind) { Field.wxKind = kind; Field.wx = []; for (let i = 0; i < (kind === 'rain' ? 110 : kind === 'snow' ? 90 : 60); i++) Field.wx.push({ x: Math.random() * W, y: Math.random() * H, s: 0.5 + Math.random(), p: Math.random() * 6.28 }); }
   const S = { snow: [0.012, 0.03], ash: [0.008, 0.018], rain: [-0.05, 0.22], leaves: [0.02, 0.025] }[kind];
@@ -366,7 +375,7 @@ Field.weather = function (c) {
     else if (kind === 'rain') { c.strokeStyle = 'rgba(190,210,245,.5)'; c.lineWidth = 1; c.beginPath(); c.moveTo(q.x, q.y); c.lineTo(q.x - 1.5, q.y + 5); c.stroke(); }
     else { c.fillStyle = q.s > 1 ? '#c87a2a' : '#a8a03a'; const a = Math.sin(q.p * 2); c.fillRect(q.x | 0, q.y | 0, a > 0 ? 2 : 1, a > 0 ? 1 : 2); }
   }
-  if (kind === 'ash' || kind === 'rain') { c.fillStyle = kind === 'ash' ? 'rgba(90,50,30,.08)' : 'rgba(30,40,70,.08)'; c.fillRect(0, 0, W, H); }
+  if (kind === 'ash' || kind === 'rain') { c.fillStyle = kind === 'ash' ? 'rgba(90,50,30,.08)' : 'rgba(30,40,70,.14)'; c.fillRect(0, 0, W, H); }
 };
 Field.draw = function (c) {
   const m = Field.map, p = Field.p, T = 16;
@@ -381,6 +390,7 @@ Field.draw = function (c) {
     cy = Field.cam[1] * T + 8 - G.H / 2;
   }
   cx = Math.round(cx); cy = Math.round(cy);
+  Field.view = [cx, cy];                           // fieldlook.js reads it to know which square a tile is
   if (Field.shakeT > 0) { cx += G.ri(-2, 2); cy += G.ri(-2, 2); }
   const x0 = Math.max(0, Math.floor(cx / T)), y0 = Math.max(0, Math.floor(cy / T));
   const x1 = Math.min(m.w - 1, Math.floor((cx + G.W) / T)), y1 = Math.min(m.h - 1, Math.floor((cy + G.H) / T));
@@ -447,6 +457,7 @@ Field.draw = function (c) {
     if (o.th && !o.g) { const k = Field.questMark(o.th); if (k) Field.drawMark(c, k, o.x, o.y - 4); }
     else if (o.th && o.th.def.type === 'sign') { const k = Field.questMark(o.th); if (k) Field.drawMark(c, k, o.x, o.y - 4); }
   }
+  if (Field.afterThings) Field.afterThings(c, cx, cy);   // chimneys and their smoke (fieldlook.js)
   Field.drawClues(c, cx, cy);
   Field.drawPrompt(c, cx, cy);
   Field.weather(c);
@@ -459,6 +470,7 @@ Field.draw = function (c) {
     Field.drawDark(c, m, gx, gy, cx, cy);                // the dark, with holes round the party and every lamp
   }
   else if (m.indoor) Field.drawIndoor(c, m, cx, cy);   // warm light round hearths and lamps, dimmer corners
+  if (Field.skyFx) Field.skyFx(c, cx, cy, ppx - cx + 8, ppy - cy + 6);   // the time of day (src/daynight.js)
   Field.hud(false, ppx - cx, ppy - cy);
   // emote bubbles (cutscenes)
   Field.emotes = Field.emotes.filter(e => G.time - e.t < 1100);

@@ -73,8 +73,10 @@
   // embers in the ash country, sea-mist on the coast.
   Field.airKind = function (m) {
     const d = m.def, id = m.id;
-    if (G.D.weather && G.D.weather[id] === 'rain' && (d.bg === 'fen' || d.ground === 'marsh' || d.ground === 'mud')) return 'fog';
-    if (G.D.weather && G.D.weather[id]) return null;
+    const wx = Field.wxNow ? Field.wxNow() : (G.D.weather || {})[id];
+    if (wx === 'fog') return 'fog';                                             // a foggy day, rolled on arrival
+    if (wx === 'rain' && (d.bg === 'fen' || d.ground === 'marsh' || d.ground === 'mud')) return 'fog';
+    if (wx) return null;
     if (d.bg === 'fen' || d.ground === 'marsh' || d.ground === 'mud') return 'fog';
     if (d.bg === 'beach' || d.ground === 'sand') return 'mist';
     if (d.bg === 'ash' || d.ground === 'ash') return 'embers';
@@ -87,8 +89,8 @@
     const m = Field.map; if (!m || G.fast || G.opts.air === false) return;
     const kind = Field.airKind(m); if (!kind) return;
     const now = G.time, dt = Math.min(60, now - (Field.airT || now)); Field.airT = now;
-    if (Field.airKey !== m.id) {
-      Field.airKey = m.id; Field.airQ = [];
+    if (Field.airKey !== m.id + kind) {
+      Field.airKey = m.id + kind; Field.airQ = [];
       const n = { fog: 14, mist: 9, dust: 34, pollen: 26, embers: 30 }[kind];
       for (let i = 0; i < n; i++) Field.airQ.push({ x: Math.random() * (G.W + 120) - 60, y: Math.random() * (G.H + 60) - 30, s: 0.5 + Math.random(), p: Math.random() * 7 });
     }

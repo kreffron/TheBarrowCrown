@@ -147,7 +147,7 @@
 
   /* ---------- the last night (the healers' tent) ---------- */
   D.scripts.camp5 = [
-    ['note', 'The last night before the Hollow Barrow. Nobody in Ashfall sleeps much.'],
+    ['note', 'The last night before the Hollow Barrow. Nobody in Ashfall sleeps much.'], ['time', 'night'],
     ['choice', null, 'Who does Runa sit up with?', [
       ['Dask', [
         ['say', 'Dask', 'You know what I keep thinking? Five years ago I was a thief with a debt. Now I am a thief with friends. The debt was easier.'],

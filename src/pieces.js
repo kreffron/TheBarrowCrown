@@ -730,7 +730,7 @@
     town: [['rgba(255,240,210,.06)', 'rgba(0,0,0,.04)'], [0, 0]], city: [['rgba(255,240,210,.06)', 'rgba(0,0,0,.05)'], [0, 0]],
     night: [['rgba(40,60,130,.24)', 'rgba(20,30,70,.20)'], ['rgba(170,200,255,.12)', 0]]
   };
-  const envOf = () => { const d = typeof Field !== 'undefined' && Field.map && Field.map.def && Field.map.def.night; return d ? 'night' : B.bg; };
+  const envOf = () => { const d = typeof Field !== 'undefined' && Field.map && Field.map.def && (Field.map.def.night || (G.isNight && G.isNight() && !Field.map.indoor && !Field.map.def.dark)); return d ? 'night' : B.bg; };
   const litCache = new WeakMap();
   B.envLit = function (src) {
     const env = envOf(), E = ENV[env]; if (!E || G.opts.figures === 'classic') return src;

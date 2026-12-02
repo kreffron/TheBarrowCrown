@@ -957,3 +957,29 @@ brighter the closer they ended up to Runa), and companion pairs light together. 
 fire, with the four in their chairs or the chairs left empty, and "The End". The words all come from the game's own
 epilogue lines (`D.epilogueValley` in `data/ch5/story.js`, and `D.scripts.epilogueHeroes`), so every branch shows
 exactly the lines it earned. The windows' portraits are painted on glass by `tools/portraits/render.py`.
+
+## The look outside a fight (`src/fieldlook.js`)
+Outdoors (not indoor or dark maps), trees and bushes get a soft shadow, one of five shades (`SHADE`, tinted once and
+kept), some a little taller, and a gentle sway; barrels, crates, carts and stalls get a shadow. Each house's roof (found
+by flood fill over `roof` squares) takes red tile, slate, thatch, brown tile or grey stone; port maps (`PORTS`) take
+slate, stone and thatch. Wider roofs get a chimney with smoke (`Field.afterThings`, called from Field.draw before the
+prompts, weather and darkness). `Field.view` holds the camera so a tile wrapper knows its square.
+
+The party sheet has the hero's oil portrait beside their name (the 'sad' face below a third of their health), and the
+Biographies use the oil portraits too (`Menu.bioFace`).
+
+Weather (`D.weatherChance` in data/ch9_world/h_banter.js, `Field.wxNow`): on the maps listed, the weather is rolled each
+time you arrive (rain, snow, leaves or fog, or a clear day), by `Math.random` so it never moves the game's dice. Fog
+lays a pale wash over the map with banks drifting (`Field.air`). A fight on such a map takes the rolled weather
+(`B.weather`). Other maps keep `D.weather`, every time.
+
+## Day and night (`src/daynight.js`)
+A 24-minute day, one minute to the hour, counted in `G.S.clock` (minutes from daybreak) and running only while you walk
+about (paused in fights, menus, talk and cutscenes): daybreak 1.5 minutes (05:00-06:30, rosy-gold from the east), day 15,
+dusk 1.5 (21:30-23:00, amber from the west), night 6 (cool blue, lit windows, glowing lamps, a lantern round the party,
+fireflies in the green). Outdoors only. A new game starts at 09:00; resting at an inn or camp wakes you at daybreak
+(`G.dawn`); a script can set the hour with `['time', 'dawn'|'day'|'dusk'|'night']`. A fight outdoors at night takes the
+night backdrop. `G.sky()`, `G.isNight()`, `G.hourText()`; option `daynight: false` turns it off. The pause menu shows
+the hour. The story sets it at its evenings and nights (the prologue's evening, each chapter's night at the inn or
+feast, the Highmoor vault after dark) and at 'The next morning'.
+

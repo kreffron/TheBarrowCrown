@@ -10,6 +10,8 @@
   Menu.bioParas = e => e.paras.filter(([c]) => cond(c)).map(p => p[1]);
   Menu.bioNew = e => Menu.bioParas(e).length > G.flag('bio.' + e.id);
   Menu.bioFace = e => {
+    // the painted oil portrait when there is one (by any name they are met under, or the hero's own), else the figure's face
+    const oil = G.D.portraitOil; if (oil && G.opts.portraits !== false) for (const n of [pick(e.name)].concat(e.meet || [])) { const id = oil.who[n] || (oil.img[e.id + '|usual'] ? e.id : null); if (id && oil.img[id + '|usual']) return oil.img[id + '|usual']; }
     const s = e.sprite || (UI.portraitMap && UI.portraitMap()[(e.meet || [])[0]]);
     if (!s || !B.faceURL) return '';
     try { return B.faceURL(s, ['runa', 'dask', 'maren', 'finch'].includes(s) ? 0 : 2); } catch (err) { return ''; }
