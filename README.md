@@ -994,3 +994,13 @@ lapping foam where it meets land. Roofs get a ridge, a sunny and a shaded face a
 windows flower boxes; doors a step and worn earth. Ground colours are read lazily (`COLS`), once the tiles are built.
 Option `detail: false` turns it off. About 2-3 ms more per frame on a busy map.
 
+## Life outside a fight (`src/fieldlife.js`)
+Drawing only; nobody is moved. People get a soft shadow and a breathing bob, glance aside now and then, and turn to face
+you when you are near (not in cutscenes or menus); when you stop by, the nearest one without a quest mark for you has a
+word in a bubble (by trade, and by the hour). Some trades get new looks (`LOOKS`, merged under any existing look when the
+sprites are built) and a prop unless they already hold one. Things to do: Wenna sweeps her step, washing on a line in
+Brackenford, farmers standing together chat, sparks at an anvil, a fishing line and float off the jetty. Animals: hens
+peck and flap when you come close, the dog bounces and wags, crows hop and take off as you approach, gulls flap.
+Outdoors: butterflies over flowers, a bird's shadow, gulls and a jumping fish at Saltmere. Option `life: false` turns it
+off. About 1 ms per frame.
+
