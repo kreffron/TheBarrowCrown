@@ -41,8 +41,8 @@
         ['choice', null, 'The north gate. Beyond it, the Frost Pass climbs toward the Cairn.', [['Go up into the pass', [['warp', 'frostpass', 's', 'up']]], ['Not yet', []]]]
       ], [['say', 'Clan Guard', 'Nobody goes up to the Cairn until the Chief says so. Oathbreakers least of all.']]]] },
       n: { type: 'obj', gfx: 'path', under: 'path', out: 'up', script: [['choice', null, 'The south road, out of the hills.', [
-        ['South to Saltmere', [['warp', 'saltmere', 'n', 'down']]],
-        ['South-west to Brackenford', [['warp', 'brackenford', 'z', 'up']]],
+        ['South to Brackenford', [['warp', 'brackenford', 'z', 'up']]],
+        ['South-west to Saltmere', [['warp', 'saltmere', 'n', 'down']]],
         ['South-east, to Highmoor', [['run', 'ch4road']], 'ch3done'],
         ['Stay in Karrow Hold', []]
       ]]] },

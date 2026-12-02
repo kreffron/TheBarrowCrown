@@ -45,8 +45,8 @@
       n: { type: 'obj', gfx: 'path', under: 'path', out: 'up', script: [['choice', null, 'The south gate of Highmoor.', [
         ['The road to Brackenford', [['warp', 'brackenford', 'z', 'up']]],
         ['The road to Saltmere', [['warp', 'saltmere', 'n', 'down']]],
-        ['The road north, to Karrow Hold', [['warp', 'karrow', 'n', 'up']]],
-        ['East, to Ashfall and the Ashen Road', [['run', 'ch5road']], 'ch4done'],
+        ['The road to Karrow Hold, in the north', [['warp', 'karrow', 'n', 'up']]],
+        ['South, to Ashfall and the Ashen Road', [['run', 'ch5road']], 'ch4done'],
         ['Stay in Highmoor', []]
       ]]] },
       a: { type: 'obj', gfx: 'door', under: 'stonewall', out: 'down', script: [['if', 'q.main4=1', [['run', 'feast']], [

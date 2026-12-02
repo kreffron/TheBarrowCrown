@@ -50,7 +50,7 @@
 
   D.scripts.ch2road = [['choice', null, 'The mended bridge. The south road runs on to Saltmere and the fens.', [
     ['Take the road south', [['if', 'chapter>=2', [['warp', 'saltmere', 'n', 'down']], [['run', 'ch2start']]]]],
-    ['North into the hills, to Karrow Hold', [['run', 'ch3road']], 'ch2done'],
+    ['Round to the northern hills, to Karrow Hold', [['run', 'ch3road']], 'ch2done'],
     ['The road to Highmoor', [['run', 'ch4road']], 'ch3done'],
     ['East, to Ashfall and the Ashen Road', [['run', 'ch5road']], 'ch4done'],
     ['Not yet', []]

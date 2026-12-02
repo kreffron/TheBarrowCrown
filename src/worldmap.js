@@ -63,19 +63,19 @@
      foot in it; places show once found. */
   const WORLD = {
     // id: [x, y, kind]   kind: town, city, wild (open country), dun (dungeon), pz (puzzle dungeon)
-    brackenford: [214, 266, 'town'], thornwood: [214, 216, 'wild'], mill: [166, 214, 'wild'], barrow1: [216, 178, 'dun'],
-    hollowbarrow: [250, 200, 'pz'], chapel: [188, 230, 'dun'], oldtower: [244, 226, 'dun'], digsite: [192, 196, 'dun'],
-    millrace: [146, 200, 'pz'], cistern: [190, 278, 'dun'],
-    saltmere: [84, 252, 'town'], wreck: [50, 268, 'wild'], saltpans: [114, 272, 'wild'], seacave: [110, 240, 'dun'], seacaves: [62, 234, 'pz'],
-    mirefen: [124, 198, 'wild'], abbey1: [152, 176, 'dun'], belltower: [116, 174, 'dun'], tidemill: [92, 184, 'wild'],
-    smugglers: [140, 214, 'dun'], drownedchapel: [104, 214, 'pz'],
+    brackenford: [214, 266, 'town'], thornwood: [214, 216, 'wild'], mill: [258, 202, 'wild'], barrow1: [216, 178, 'dun'],
+    hollowbarrow: [244, 228, 'pz'], chapel: [270, 238, 'dun'], oldtower: [178, 198, 'dun'], digsite: [196, 246, 'dun'],
+    millrace: [278, 212, 'pz'], cistern: [190, 278, 'dun'],
+    saltmere: [84, 252, 'town'], wreck: [54, 228, 'wild'], saltpans: [118, 280, 'wild'], seacave: [112, 260, 'dun'], seacaves: [56, 262, 'pz'],
+    mirefen: [128, 214, 'wild'], abbey1: [172, 206, 'dun'], belltower: [140, 186, 'dun'], tidemill: [160, 232, 'wild'],
+    smugglers: [100, 222, 'dun'], drownedchapel: [158, 200, 'pz'],
     frostpass: [214, 86, 'wild'], karrow: [222, 122, 'town'], cairn1: [212, 46, 'dun'], icecaves: [166, 86, 'dun'],
-    falls: [262, 80, 'wild'], iceshrine: [276, 60, 'dun'], echospire: [270, 100, 'pz'], watchtower: [186, 62, 'dun'],
-    goblinden: [242, 58, 'dun'], icehalls: [178, 110, 'pz'],
+    falls: [262, 80, 'wild'], iceshrine: [276, 60, 'dun'], echospire: [270, 100, 'pz'], watchtower: [256, 66, 'dun'],
+    goblinden: [174, 102, 'dun'], icehalls: [242, 100, 'pz'],
     highmoor: [330, 170, 'city'], undercroft: [322, 194, 'dun'], lampvault: [344, 204, 'pz'], archive: [310, 156, 'pz'],
     chtower: [348, 152, 'dun'], printshop: [304, 182, 'dun'], sewer4: [360, 176, 'dun'],
-    ashfall: [326, 272, 'town'], ashroad: [368, 260, 'wild'], hollow1: [404, 246, 'dun'], cinderkeep: [374, 288, 'dun'],
-    greyhold: [356, 236, 'dun'], mirror: [388, 230, 'dun'], ashchapel: [350, 296, 'dun'], cindercave: [306, 290, 'dun'], smithdeep: [304, 256, 'pz']
+    ashfall: [326, 272, 'town'], ashroad: [368, 260, 'wild'], hollow1: [404, 246, 'dun'], cinderkeep: [374, 228, 'dun'],
+    greyhold: [356, 236, 'dun'], mirror: [386, 292, 'dun'], ashchapel: [350, 296, 'dun'], cindercave: [306, 290, 'dun'], smithdeep: [304, 256, 'pz']
   };
   const PARENT = {
     tavern: 'brackenford', shop: 'brackenford', smithy: 'brackenford', temple: 'brackenford', ossuary: 'barrow1', barrow2: 'barrow1',
@@ -85,17 +85,20 @@
     catacombs1: 'undercroft', catacombs2: 'undercroft', charnel: 'undercroft', lamphall: 'hollow1', hollow2: 'hollow1', hollow3: 'hollow1'
   };
   const REGIONS = [
-    { name: 'The Vale', x: 214, y: 246, maps: ['brackenford', 'thornwood', 'mill', 'barrow1'], box: [140, 160, 280, 300] },
+    { name: 'The Vale', x: 262, y: 258, maps: ['brackenford', 'thornwood', 'mill', 'barrow1'], box: [140, 160, 280, 300] },
     { name: 'The Salt Coast', x: 124, y: 302, maps: ['saltmere', 'mirefen', 'wreck', 'saltpans', 'abbey1'], box: [28, 150, 170, 310] },
     { name: 'The Frostlands', x: 214, y: 26, maps: ['frostpass', 'karrow', 'falls', 'cairn1'], box: [120, 0, 310, 140] },
     { name: 'The High Moor', x: 344, y: 132, maps: ['highmoor', 'undercroft'], box: [282, 40, 424, 215] },
     { name: 'The Ashlands', x: 366, y: 322, maps: ['ashfall', 'ashroad', 'hollow1'], box: [282, 215, 424, 344] }
   ];
   const ROADS = [['brackenford', 'thornwood'], ['thornwood', 'mill'], ['thornwood', 'barrow1'], ['saltmere', 'mirefen'], ['mirefen', 'abbey1'],
-    ['saltmere', 'wreck'], ['saltmere', 'saltpans'], ['frostpass', 'karrow'], ['frostpass', 'cairn1'], ['frostpass', 'icecaves'], ['frostpass', 'falls'],
+    ['saltmere', 'wreck'], ['saltmere', 'saltpans'], ['mirefen', 'tidemill'], ['frostpass', 'karrow'], ['frostpass', 'cairn1'], ['frostpass', 'icecaves'], ['frostpass', 'falls'],
     ['ashfall', 'ashroad'], ['ashroad', 'hollow1'], ['highmoor', 'undercroft']];
   // the long roads between the regions, walked between chapters: [a, b, bend]
-  const HIGHWAYS = [['brackenford', 'saltmere', [150, 286]], ['brackenford', 'karrow', [254, 170]], ['karrow', 'highmoor', [290, 128]], ['highmoor', 'ashfall', [300, 226]]];
+  // Each leaves and arrives by the gate the town really has: Brackenford's south bridge, Saltmere's north road, Karrow's
+  // south road, Highmoor's south gate, Ashfall's west road. [a, b, out of a, into b]
+  const HIGHWAYS = [['brackenford', 'saltmere', [206, 316], [92, 176]], ['saltmere', 'karrow', [84, 170], [214, 176]], ['karrow', 'highmoor', [232, 196], [326, 232]],
+    ['highmoor', 'ashfall', [322, 226], [268, 268]], ['brackenford', 'ashfall', [226, 318], [270, 290]]];
   const LAND = [[66, 0], [60, 36], [68, 74], [60, 112], [70, 148], [56, 182], [38, 212], [26, 244], [32, 272], [52, 298], [88, 310], [138, 314], [188, 324], [236, 330], [276, 324], [300, 336], [306, 344], [424, 344], [424, 0]];
   // shorter names for the map, where the full one would crowd its neighbours
   const SHORT = { wreck: 'The Wreck', saltpans: 'Salt Pans', tidemill: 'Tide Mill', frostpass: 'Frost Pass', falls: 'Frozen Falls', ashroad: 'Ashen Road', mill: "Teague's Mill" };
@@ -125,7 +128,7 @@
     const blot = (x, y, rx, ry, col, n) => { for (let i = 0; i < (n || 26); i++) { const a = R() * 6.28, d = Math.sqrt(R()); c.fillStyle = col; c.beginPath(); c.ellipse(x + Math.cos(a) * rx * d, y + Math.sin(a) * ry * d, rx * 0.28, ry * 0.28, 0, 0, 7); c.fill(); } };
     blot(214, 70, 110, 70, 'rgba(235,240,248,.22)', 40);          // snowfields in the north
     blot(214, 250, 70, 50, 'rgba(150,170,90,.13)');               // the green vale
-    blot(124, 200, 46, 34, 'rgba(110,120,80,.20)');               // the fen
+    blot(128, 214, 46, 30, 'rgba(110,120,80,.20)');               // the fen
     blot(334, 172, 60, 46, 'rgba(150,140,110,.18)');              // the moor
     blot(364, 282, 76, 60, 'rgba(70,60,60,.30)', 40);             // the ashlands
     for (let i = 0; i < 220; i++) { const x = 290 + R() * 134, y = 220 + R() * 124; c.fillStyle = 'rgba(50,40,40,.18)'; c.fillRect(x, y, 1.5, 1.5); }
@@ -134,9 +137,9 @@
     const river = (pts, w) => { c.lineWidth = w; c.beginPath(); c.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length - 1; i++) c.quadraticCurveTo(pts[i][0], pts[i][1], (pts[i][0] + pts[i + 1][0]) / 2, (pts[i][1] + pts[i + 1][1]) / 2); const l = pts[pts.length - 1]; c.lineTo(l[0], l[1]); c.stroke(); };
     river([[246, 96], [240, 140], [262, 176], [238, 206], [252, 244], [244, 292], [262, 334]], 2.2);
     river([[176, 98], [150, 130], [132, 168], [96, 180], [70, 168], [58, 158]], 1.6);
-    c.fillStyle = '#5d8fb2'; c.beginPath(); c.ellipse(118, 186, 9, 5, -0.3, 0, 7); c.fill();    // the mere in the fen
+    c.fillStyle = '#5d8fb2'; c.beginPath(); c.ellipse(136, 226, 9, 5, -0.3, 0, 7); c.fill();    // the mere in the fen
     // the fen: reeds and pools
-    for (let i = 0; i < 70; i++) { const a = R() * 6.28, d = Math.sqrt(R()), x = 124 + Math.cos(a) * 44 * d, y = 200 + Math.sin(a) * 30 * d; if (nearPlace(x, y, 7)) continue;
+    for (let i = 0; i < 70; i++) { const a = R() * 6.28, d = Math.sqrt(R()), x = 128 + Math.cos(a) * 44 * d, y = 214 + Math.sin(a) * 28 * d; if (nearPlace(x, y, 7)) continue;
       if (R() < 0.3) { c.fillStyle = 'rgba(80,120,150,.6)'; c.beginPath(); c.ellipse(x, y, 2.5, 1.2, 0, 0, 7); c.fill(); }
       else { c.strokeStyle = 'rgba(70,90,40,.7)'; c.lineWidth = 0.8; c.beginPath(); c.moveTo(x, y); c.lineTo(x - 1, y - 4); c.moveTo(x + 1.5, y); c.lineTo(x + 2, y - 3.5); c.stroke(); } }
     // forests: the Thornwood, and woods by the mill
@@ -232,11 +235,11 @@
     const open = REGIONS.map(r => r.maps.some(isSeen) || (here && r.maps.indexOf(here) >= 0) || Object.keys(WORLD).some(id => isSeen(id) && WORLD[id][0] >= r.box[0] && WORLD[id][0] < r.box[2] && WORLD[id][1] >= r.box[1] && WORLD[id][1] < r.box[3]));
     // roads first, under everything: the long roads between regions, then the local ones
     c.lineCap = 'round';
-    for (const [a, b, bend] of HIGHWAYS) {
+    for (const [a, b, bend, bend2] of HIGHWAYS) {
       if (!isSeen(a) || !isSeen(b)) continue;
       const p = WORLD[a], q = WORLD[b];
       c.setLineDash([3, 3]); c.strokeStyle = 'rgba(110,70,30,.75)'; c.lineWidth = 1.6;
-      c.beginPath(); c.moveTo(p[0], p[1]); c.quadraticCurveTo(bend[0], bend[1], q[0], q[1]); c.stroke();
+      c.beginPath(); c.moveTo(p[0], p[1]); if (bend2) c.bezierCurveTo(bend[0], bend[1], bend2[0], bend2[1], q[0], q[1]); else c.quadraticCurveTo(bend[0], bend[1], q[0], q[1]); c.stroke();
     }
     c.setLineDash([]);
     for (const [a, b] of ROADS) {
@@ -325,4 +328,5 @@
       view = pick;
     }
   };
+  Menu.WORLDMAP = { WORLD, PARENT, ROADS, HIGHWAYS, REGIONS };   // for the tests (tools: map directions)
 })();

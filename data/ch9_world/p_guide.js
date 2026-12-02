@@ -61,7 +61,7 @@
       ['Journal and map',
         'The journal groups open quests by region. A dot marks a new step; ◆ marks the story. Each quest ticks off the steps done and shows what is next. Completed quests, the chronicles, Biographies (who you have met, growing as the story does), the bestiary, Recent conversations and The last fight are there too.\n\nMap: Area is this place (+ Maren can pray, ♪ Finch can play); Region is the whole land, clouded where you have not been.'],
       ['Options',
-        '· Difficulty: Easy foes are weaker, Hard ones stronger.\n· Battle board: diamond or flat ({bview} switches mid-fight; {rot_l} and {rot_r} turn the diamond).\n· Enemy health: bars on hover or aim, or always.\n· Battle figures (heroic or classic), DM from behind, board framing, town life.\n· Music and sound: left and right.\n· Battle zoom (phones zoom in), battle and text speed, chatter, always run, interact prompt.']
+        '· Difficulty: Easy foes are weaker, Hard ones stronger.\n· Battle board: diamond or flat ({bview} switches mid-fight; {rot_l} and {rot_r} turn the diamond).\n· Enemy health: bars on hover or aim, or always.\n· Also: battle figures, DM from behind, board framing, town life, day and night, ground detail.\n· Music and sound: left and right.\n· Battle zoom (phones zoom in), battle and text speed, chatter, always run, interact prompt.']
     ]]
   ];
 })();

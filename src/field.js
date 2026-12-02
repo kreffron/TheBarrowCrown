@@ -47,7 +47,7 @@ Field.load = function (id) {
 };
 Field.tile = (x, y) => { const m = Field.map; return (x < 0 || y < 0 || x >= m.w || y >= m.h) ? null : m.t[y][x]; };
 Field.visible = th => !G.flag('x.' + th.key) && G.cond(th.def.if) && !(th.def.unless && G.cond(th.def.unless));
-Field.thingsAt = (x, y) => Field.map.things.filter(th => th.x === x && th.y === y && Field.visible(th));
+Field.thingsAt = (x, y) => !Field.map ? [] : Field.map.things.filter(th => th.x === x && th.y === y && Field.visible(th));
 // Furniture: drawn with an outline and a shadow so it stands apart from the floor. (Trees, rocks and floor scatter keep
 // their plain look.) Wall pieces: drawn against the wall when the square above is a wall.
 Field.FURN = {}; 'table bed shelf barrel crate pillar altar pots anvil statue brazier throne throneBack coffin stall standing well lamp waylamp waylampLit boat grave graveOpen gearwork mirror horn tent'.split(' ').forEach(k => { Field.FURN[k] = 1; });
@@ -154,7 +154,7 @@ Field.target = function () {
   }
   return th || null;
 };
-Field.interact = function () { const th = Field.target(); if (th) Field.exec(() => Field.use(th)); };
+Field.interact = function () { if (!Field.map) return; const th = Field.target(); if (th) Field.exec(() => Field.use(th)); };
 // Whether using it does anything (a person with something to say, a sign, a chest, a pickup, a scripted object).
 Field.hasUse = th => { const d = th.def;
   if (d.type === 'roamer' || d.type === 'sign' || d.type === 'pickup') return true;
@@ -380,6 +380,7 @@ Field.weather = function (c) {
 Field.draw = function (c) {
   const m = Field.map, p = Field.p, T = 16;
   c.fillStyle = '#0b0a10'; c.fillRect(0, 0, G.W, G.H);
+  if (!m) return;   // no map yet (a new game before its first map): just the dark
   if (!m) return;
   const ppx = (p.x + (p.tx - p.x) * p.t) * T, ppy = (p.y + (p.ty - p.y) * p.t) * T;
   const mw = m.w * T, mh = m.h * T;
@@ -490,7 +491,7 @@ Field.draw = function (c) {
 Field.emotes = [];
 Field.hideP = false;
 Field.cam = null;
-Field.actor = ch => Field.map.things.find(t => t.ch === ch && Field.visible(t)) || Field.map.things.find(t => t.ch === ch);
+Field.actor = ch => !Field.map ? null : Field.map.things.find(t => t.ch === ch && Field.visible(t)) || Field.map.things.find(t => t.ch === ch);
 const STEP = { u: [0, -1, 'up'], d: [0, 1, 'down'], l: [-1, 0, 'left'], r: [1, 0, 'right'] };
 // Walks an actor along a path like 'uurrd'. Scripted moves ignore walls and people.
 Field.moveActor = async function (ch, path) {

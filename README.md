@@ -995,12 +995,34 @@ windows flower boxes; doors a step and worn earth. Ground colours are read lazil
 Option `detail: false` turns it off. About 2-3 ms more per frame on a busy map.
 
 ## Life outside a fight (`src/fieldlife.js`)
-Drawing only; nobody is moved. People get a soft shadow and a breathing bob, glance aside now and then, and turn to face
-you when you are near (not in cutscenes or menus); when you stop by, the nearest one without a quest mark for you has a
-word in a bubble (by trade, and by the hour). Some trades get new looks (`LOOKS`, merged under any existing look when the
-sprites are built) and a prop unless they already hold one. Things to do: Wenna sweeps her step, washing on a line in
-Brackenford, farmers standing together chat, sparks at an anvil, a fishing line and float off the jetty. Animals: hens
-peck and flap when you come close, the dog bounces and wags, crows hop and take off as you approach, gulls flap.
-Outdoors: butterflies over flowers, a bird's shadow, gulls and a jumping fish at Saltmere. Option `life: false` turns it
-off (Options → Town life). About 1 ms per frame. Lights and spirits cast no shadow; heroes keep their size.
+Drawing only; nobody is moved. Options → Town life turns it all off.
+- **People:** a soft shadow and a breathing bob, a glance aside now and then; folk near you turn to face you (not in
+  cutscenes, talk or menus). Some trades get new looks (`LOOKS`, merged under any existing look when the sprites are
+  built) and a prop unless they already hold one. Each person keeps one size; heroes keep their own.
+- **Greetings:** when you stop by, the nearest person without a quest mark has a word in a bubble, a page element over
+  the canvas so its text is as crisp as the game's. Lines live in `data/ch9_world/greetings.js`, by the name the person
+  speaks under (`Name@map` for two who share a name) and by chapter; otherwise by trade, then by the hour.
+- **Chores:** Wenna sweeps, washing on a line in Brackenford, farmers standing together chat, sparks at an anvil, a
+  fishing line off the jetty.
+- **Indoors (inns and halls):** embers off the hearth, the keeper wipes the counter, patrons hold mugs and a group
+  lifts and clinks now and then (not the children), and someone by a table dozes, a slow z, until you come close.
+- **Animals:** hens peck and flap when you come close, the dog bounces and wags, crows hop and take off, gulls flap.
+- **Wildlife (outdoors, dawn to dusk):** butterflies over flowers, a bird's shadow, gulls and a jumping fish at
+  Saltmere. In the wild (`WILD`): deer at the Thornwood's edge and by the mill and the south road, hares in the snow,
+  frogs and dragonflies in the marsh, crows by the barrow mounds and the Ashen Road's dead trees with more wheeling
+  overhead, little crabs by the tide. Placed afresh each visit; each bolts when you come close and is gone.
+- Lights and spirits cast no shadow. About 1 ms per frame.
+
+Options also has **Day and night** (off: always day) and **Ground detail** (off: the plain tiles).
+
+## The region map agrees with the ground (`tools/regiontest.py`)
+Every place on the region map (`WORLD` in `src/worldmap.js`) sits on the side of its neighbour that you actually walk
+to reach it: Teague's Mill and the Thornwood's chapel and Hollow Barrow east of the wood (their doors are on its east
+side), the old tower to the north-west, the dig site to the south; the Mirefen east of Saltmere, with the tide mill,
+the drowned chapel and the Abbey east of it and the smugglers' cave west; the goblin den west of the Frost Pass, the
+watchtower and the ice halls east; Cinderkeep north of the Ashen Road and the mirror south. The long roads
+(`HIGHWAYS`, now curves with a way out and a way in) leave and enter each town by the gate it really has: Brackenford's
+south bridge, Saltmere's north road, Karrow's south road, Highmoor's south gate, Ashfall's west road. The road choices
+name the right way too (Karrow: south to Brackenford, south-west to Saltmere; Highmoor: south to Ashfall).
+`tools/regiontest.py` checks every exit and door out of a town or open country against the map (46 of them).
 

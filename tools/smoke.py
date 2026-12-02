@@ -182,7 +182,7 @@ async def main():
         await key('Enter'); await pg.wait_for_timeout(900)
         ok('Continue restores the save', await ev("G.S && G.S.xp") == xp and await ev("G.scene") == 'field')
         code = await ev("G.exportCode()")
-        ok('save code round-trips', await ev("(() => { const a = G.importCode(%r), b = JSON.parse(JSON.stringify(G.S)); delete a.time; delete b.time; return JSON.stringify(a) === JSON.stringify(b); })()" % code))   # play time ticks between the two calls
+        ok('save code round-trips', await ev("(() => { const a = G.importCode(%r), b = JSON.parse(JSON.stringify(G.S)); delete a.time; delete b.time; delete a.clock; delete b.clock; return JSON.stringify(a) === JSON.stringify(b); })()" % code))   # play time and the day's clock tick between the two calls
         print('console:', errs[:8])
         print('lastError:', await ev("G.lastError ? String(G.lastError.stack) : null"))
         await b.close()

@@ -16,7 +16,7 @@
     if (t < DAWN + DAYLEN) return { phase: 'day', k: 0, warm: 0 };
     if (t < DAWN + DAYLEN + DUSK) { const u = (t - DAWN - DAYLEN) / DUSK; return { phase: 'dusk', k: u, warm: Math.sin(Math.PI * u), tint: [240, 146, 96] }; }
     return { phase: 'night', k: 1, warm: 0 }; };
-  G.isNight = () => G.sky().k > 0.6;
+  G.isNight = () => G.opts.daynight !== false && G.sky().k > 0.6;   // with day and night off, it is always day
   G.hourText = () => { const h = (G.clock() + 5) % 24, hh = Math.floor(h), mm = Math.floor((h - hh) * 60); return (hh < 10 ? '0' : '') + hh + ':' + (mm < 10 ? '0' : '') + mm; };
   // the clock runs while you walk about
   const up0 = Field.update; Field.update = function (dt) { const r = up0.apply(this, arguments);

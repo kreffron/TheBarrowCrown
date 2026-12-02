@@ -277,6 +277,11 @@ body.touch.side .abtn .pb[data-btn=b] { margin-right: 52px; }
 .hb .hb-hero { display: flex; align-items: center; gap: 5rem; }
 .hb .hb-hero img { width: 34rem; height: 34rem; border: 1.5rem solid; border-radius: 3rem; background: radial-gradient(circle at 50% 35%, #3a4478, #141a38 75%); }
 .hb .hb-hero small { font-size: 6.5rem; color: #aab0cc; }
+.greet { position: absolute; z-index: 25; pointer-events: none; transform: translate(-50%, -100%); white-space: nowrap; background: #f6f0e2; color: #2a2230; border: 1rem solid #2a2230; border-radius: 3rem;
+  padding: 0.5rem 4rem; font-size: 7rem; line-height: 1.3; transition: opacity .25s; }
+.greet::after { content: ''; position: absolute; left: calc(50% + var(--tail, 0rem) - 3rem); bottom: -4rem; border: 3rem solid transparent; border-top-color: #2a2230; border-bottom: 0; }
+.greet.out { opacity: 0; }
+.menuopen .greet, .modal .greet { display: none; }
 
 </style>
 </head>
@@ -1815,7 +1820,7 @@ Field.load = function (id) {
 };
 Field.tile = (x, y) => { const m = Field.map; return (x < 0 || y < 0 || x >= m.w || y >= m.h) ? null : m.t[y][x]; };
 Field.visible = th => !G.flag('x.' + th.key) && G.cond(th.def.if) && !(th.def.unless && G.cond(th.def.unless));
-Field.thingsAt = (x, y) => Field.map.things.filter(th => th.x === x && th.y === y && Field.visible(th));
+Field.thingsAt = (x, y) => !Field.map ? [] : Field.map.things.filter(th => th.x === x && th.y === y && Field.visible(th));
 // Furniture: drawn with an outline and a shadow so it stands apart from the floor. (Trees, rocks and floor scatter keep
 // their plain look.) Wall pieces: drawn against the wall when the square above is a wall.
 Field.FURN = {}; 'table bed shelf barrel crate pillar altar pots anvil statue brazier throne throneBack coffin stall standing well lamp waylamp waylampLit boat grave graveOpen gearwork mirror horn tent'.split(' ').forEach(k => { Field.FURN[k] = 1; });
@@ -1922,7 +1927,7 @@ Field.target = function () {
   }
   return th || null;
 };
-Field.interact = function () { const th = Field.target(); if (th) Field.exec(() => Field.use(th)); };
+Field.interact = function () { if (!Field.map) return; const th = Field.target(); if (th) Field.exec(() => Field.use(th)); };
 // Whether using it does anything (a person with something to say, a sign, a chest, a pickup, a scripted object).
 Field.hasUse = th => { const d = th.def;
   if (d.type === 'roamer' || d.type === 'sign' || d.type === 'pickup') return true;
@@ -2148,6 +2153,7 @@ Field.weather = function (c) {
 Field.draw = function (c) {
   const m = Field.map, p = Field.p, T = 16;
   c.fillStyle = '#0b0a10'; c.fillRect(0, 0, G.W, G.H);
+  if (!m) return;   // no map yet (a new game before its first map): just the dark
   if (!m) return;
   const ppx = (p.x + (p.tx - p.x) * p.t) * T, ppy = (p.y + (p.ty - p.y) * p.t) * T;
   const mw = m.w * T, mh = m.h * T;
@@ -2258,7 +2264,7 @@ Field.draw = function (c) {
 Field.emotes = [];
 Field.hideP = false;
 Field.cam = null;
-Field.actor = ch => Field.map.things.find(t => t.ch === ch && Field.visible(t)) || Field.map.things.find(t => t.ch === ch);
+Field.actor = ch => !Field.map ? null : Field.map.things.find(t => t.ch === ch && Field.visible(t)) || Field.map.things.find(t => t.ch === ch);
 const STEP = { u: [0, -1, 'up'], d: [0, 1, 'down'], l: [-1, 0, 'left'], r: [1, 0, 'right'] };
 // Walks an actor along a path like 'uurrd'. Scripted moves ignore walls and people.
 Field.moveActor = async function (ch, path) {
@@ -6408,6 +6414,8 @@ G.gfx.drawSprite = function (c, name, dir, frame, x, y, scale) {
   if (NP.has(1) && !pix(name) && !frame) { bob = Math.sin(t / 520 + k % 7) > 0.55 ? -1 : 0;           // breathing
     if (!me && !near && free && (Math.floor(t / 2600 + k % 5) % 4) === 1) dir = (k & 1) ? 'left' : 'right'; }   // a glance aside now and then
   if (NP.has(3) && !pix(name) && !HERO[name]) { const h = nameH(name); sy = 0.94 + (h % 5) * 0.03; sx = 0.96 + ((h >>> 3) % 3) * 0.03; }
+  if (NP.has(4) && !pix(name) && !HERO[name] && !frame && !near && free && Field.map.indoor) { const mx = Math.round((x + Field.view[0]) / 16), my = Math.round((y + Field.view[1]) / 16);
+    if (!KID[name] && hasTables(Field.map) && nearTable(Field.map, mx, my) && Hn(mx, my) % 3 === 0) { const nod = (t / 1000 + (k % 7)) % 6; bob = nod > 3 ? 1 + (nod > 3.4 && nod < 5.6 ? 1 : 0) : bob; } }
   let lift = 0, fade = 1;
   if (NP.has(2) && pix(name) && Field.p) { const p = Field.p, px = (p.x + (p.tx - p.x) * p.t) * 16 - Field.view[0], py = (p.y + (p.ty - p.y) * p.t) * 16 - Field.view[1], d = Math.hypot(px - x, py - y);
     if (name === 'crow' && d < 36) { lift = Math.min(26, (36 - d) * 1.4); fade = Math.max(0, 1 - lift / 30); }
@@ -6428,6 +6436,87 @@ G.gfx.drawSprite = function (c, name, dir, frame, x, y, scale) {
     c.restore(); }
   return r;
 };
+// indoors: who sits at a table, who keeps the counter
+const KID = { kid3: 1, urchin: 1, boy: 1, tam: 1, pip: 1 }, INN = new WeakMap(), hasTables = m => { if (!INN.has(m)) INN.set(m, m.t.some(r => r.includes('table'))); return INN.get(m); };
+const nearTable = (m, x, y) => { for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (T_(m, x + dx, y + dy) === 'table') return [x + dx, y + dy]; return null; };
+const T_ = (m, x, y) => (m.t[y] && m.t[y][x]) || '', atTable = (m, x, y) => [[1, 0], [-1, 0], [0, 1], [0, -1]].find(([dx, dy]) => T_(m, x + dx, y + dy) === 'table') || null;
+// out in the wild: deer at the wood's edge, hares in the snow, frogs and dragonflies in the marsh, crows by the barrows and
+// the dead trees, little crabs by the tide. Each map visit places them afresh; each bolts when you come close, and is gone.
+const WILD = { thornwood: { deer: 3, crow: 4 }, mill: { deer: 2 }, v_road: { deer: 2 }, frostpass: { hare: 3 }, falls: { hare: 2 }, v_snowroad: { hare: 2 },
+  mirefen: { frog: 7, fly: 4 }, tidemill: { frog: 4, fly: 3 }, ashroad: { crow: 5 }, saltpans: { crab: 4 }, wreck: { crab: 4 }, saltmere: { crab: 3 } };
+const SPOT = { deer: (T, x, y) => T(x, y) === 'grass' && [T(x - 1, y), T(x + 1, y), T(x, y - 1)].includes('tree'),
+  hare: (T, x, y) => T(x, y) === 'snow' && [T(x - 1, y), T(x + 1, y), T(x, y - 1), T(x, y + 1)].includes('frostpine'),
+  frog: (T, x, y) => /^(marsh|mud)$/.test(T(x, y)) && [T(x - 1, y), T(x + 1, y), T(x, y + 1)].includes('water'),
+  fly: (T, x, y) => /^(cattail|reeds)$/.test(T(x, y)),
+  crow: (T, x, y) => /^(grass|ash)$/.test(T(x, y)) && [T(x - 1, y), T(x + 1, y), T(x, y - 1), T(x, y + 1)].some(t => /^(mound|deadtree|skull|bones)$/.test(t)),
+  crab: (T, x, y) => T(x, y) === 'sand' && [T(x - 1, y), T(x + 1, y), T(x, y + 1), T(x, y - 1)].includes('water') };
+const BOLT = { deer: 5, hare: 4, frog: 2, fly: 1.5, crow: 3, crab: 2 };
+let wild = null;
+function wildFor(m) {
+  if (wild && wild.map === m) return wild.list;
+  const T = (x, y) => (m.t[y] && m.t[y][x]) || '', list = [], want = WILD[m.id] || {}, seed = Math.floor(Math.random() * 1e6);
+  for (const kind in want) { const spots = []; for (let y = 1; y < m.h - 1; y++) for (let x = 1; x < m.w - 1; x++) if (SPOT[kind](T, x, y) && !Field.thingsAt(x, y).length) spots.push([x, y]);
+    for (let i = 0; i < want[kind] && spots.length; i++) { const [x, y] = spots.splice(Hn(seed + i, kind.length * 31) % spots.length, 1)[0]; list.push({ kind, x, y, k: Hn(x, y), gone: 0, bolt: 0, ax: 0, ay: 0 }); } }
+  wild = { map: m, list }; Field.wild = list; return list;
+}
+function drawWild(c, m, S, t) {
+  const p = Field.p, px = p.x + (p.tx - p.x) * p.t, py = p.y + (p.ty - p.y) * p.t;
+  for (const a of wildFor(m)) { if (a.gone) continue; const [sx, sy] = S(a.x, a.y); if (sx < -40 || sx > G.W + 40 || sy < -40 || sy > G.H + 40) continue;
+    if (!a.bolt && Math.hypot(px - a.x, py - a.y) < BOLT[a.kind]) { a.bolt = t; const d = Math.hypot(a.x - px, a.y - py) || 1; a.ax = (a.x - px) / d; a.ay = (a.y - py) / d; }
+    const u = a.bolt ? Math.min(1, (t - a.bolt) / (a.kind === 'deer' ? 1100 : a.kind === 'crow' ? 1300 : 700)) : 0; if (u >= 1) { a.gone = 1; continue; }
+    const ph = t / 1000 + a.k % 17; c.save(); c.globalAlpha *= 1 - u * u;
+    if (a.kind === 'deer' || a.kind === 'hare') {   // grazing, an ear up now and then; then away in bounds
+      const run = a.kind === 'deer' ? 70 : 50, x = sx + a.ax * u * run, hop = a.bolt ? -Math.abs(Math.sin(u * Math.PI * (a.kind === 'deer' ? 3 : 4))) * (a.kind === 'deer' ? 6 : 4) : 0, y = sy + a.ay * u * run + hop;
+      const graze = !a.bolt && Math.sin(ph * 0.7) > 0.2, flip = a.bolt ? a.ax < 0 : Math.sin(ph * 0.21) > 0;
+      c.fillStyle = 'rgba(10,20,10,.25)'; c.beginPath(); c.ellipse(sx + a.ax * u * run + 8, sy + a.ay * u * run + 15.5, 5, 1.6, 0, 0, 7); c.fill();
+      c.translate(Math.round(x) + 8, Math.round(y) + 15 + (graze ? 1 : 0)); c.scale(flip ? -1 : 1, 1); if (graze) c.rotate(0.12); ds0.call(G.gfx, c, a.kind, 'down', 0, -8, -15); }
+    else if (a.kind === 'crow') {   // pecking about; then up and off
+      const x = sx + a.ax * u * 90, y = sy + a.ay * u * 30 - u * 60, pk = !a.bolt && Math.sin(ph * 2.6) > 0.75, f = a.bolt ? 1 + Math.sin(t / 40) * 0.3 : 1;
+      if (!a.bolt) { c.fillStyle = 'rgba(10,20,10,.25)'; c.beginPath(); c.ellipse(sx + 8, sy + 15.5, 4, 1.4, 0, 0, 7); c.fill(); }
+      c.translate(Math.round(x) + 8, Math.round(y) + 15 + (pk ? 1 : 0)); c.scale((a.bolt ? a.ax < 0 : Math.sin(ph * 0.5) > 0) ? -1 : 1, f); if (pk) c.rotate(0.4); ds0.call(G.gfx, c, 'crow', 'down', 0, -8, -15); }
+    else if (a.kind === 'frog') {   // a small green frog on the bank; a hop now and then; plop into the water when you come
+      const hop = a.bolt ? u : ((ph * 0.5) % 4 < 0.3 ? (ph * 0.5) % 4 / 0.3 : 0), dir = a.bolt ? 1 : 0, x = sx + 6 + (a.bolt ? a.ax * u * 14 : Math.sin(a.k) * 3), y = sy + 10 + (a.bolt ? 6 * u : 0) - Math.sin(hop * Math.PI) * 4;
+      const X = Math.round(x), Y = Math.round(y); c.fillStyle = '#1e3018'; c.fillRect(X - 1, Y - 1, 7, 4); c.fillStyle = '#5aa83a'; c.fillRect(X, Y, 5, 2); c.fillStyle = '#8ad05a'; c.fillRect(X + 1, Y - 1, 3, 1); c.fillStyle = '#f0e8a0'; c.fillRect(X, Y - 2, 1, 1); c.fillRect(X + 4, Y - 2, 1, 1); c.fillStyle = '#1e3018'; c.fillRect(X - 1, Y + 2, 1, 1); c.fillRect(X + 5, Y + 2, 1, 1);
+      if (a.bolt && u > 0.6) { c.strokeStyle = 'rgba(220,240,240,' + (1 - u).toFixed(2) + ')'; c.lineWidth = 0.6; c.beginPath(); c.ellipse(x + 2, sy + 16, 2 + u * 5, 1 + u * 2, 0, 0, 7); c.stroke(); }
+      else if (!a.bolt && Math.sin(ph * 1.3) > 0.97) { c.fillStyle = '#d8f0b0'; c.fillRect(Math.round(x) + 1, Math.round(y) + 2, 3, 1); } }   // a croak: the throat puffs
+    else if (a.kind === 'fly') {   // a dragonfly darting over the reeds
+      const dart = Math.floor(ph * 0.8), fx = sx + 8 + Math.sin(dart * 2.3 + a.k) * 9 + Math.sin(ph * 9) * 0.6, fy = sy + 2 + Math.cos(dart * 1.7 + a.k) * 5 - u * 20, w = Math.sin(t / 25) > 0;
+      c.fillStyle = '#3a8aa8'; c.fillRect(Math.round(fx), Math.round(fy), 4, 1); c.fillStyle = 'rgba(220,240,255,.7)'; c.fillRect(Math.round(fx) + 1, Math.round(fy) - (w ? 1 : 0), 1, 1); c.fillRect(Math.round(fx) + 2, Math.round(fy) + (w ? 1 : 0), 1, 1); }
+    else if (a.kind === 'crab') {   // a little crab, sideways about, and away to the water
+      const x = sx + 6 + (a.bolt ? a.ax * u * 20 : Math.sin(ph * 0.9) * 4), y = sy + 11 + (a.bolt ? a.ay * u * 20 : 0), leg = Math.sin(t / 60) > 0 ? 1 : 0;
+      c.fillStyle = '#c84a2a'; c.fillRect(Math.round(x), Math.round(y), 4, 2); c.fillRect(Math.round(x) - 1, Math.round(y) - 1, 1, 1); c.fillRect(Math.round(x) + 4, Math.round(y) - 1, 1, 1);
+      c.fillStyle = '#8a2a1a'; c.fillRect(Math.round(x) + leg, Math.round(y) + 2, 1, 1); c.fillRect(Math.round(x) + 3 - leg, Math.round(y) + 2, 1, 1); c.fillStyle = '#1a1010'; c.fillRect(Math.round(x) + 1, Math.round(y) - 1, 1, 1); c.fillRect(Math.round(x) + 2, Math.round(y) - 1, 1, 1); }
+    c.restore(); }
+  // over the barrows and the dead trees, crows wheel high up
+  if (WILD[m.id] && WILD[m.id].crow) for (let i = 0; i < 2; i++) { const a = t / 3000 + i * 3.1, cx2 = G.W * (0.3 + i * 0.4) + Math.cos(a) * 40, cy2 = 40 + i * 20 + Math.sin(a) * 14, f = Math.sin(t / 140 + i) * 2;
+    c.strokeStyle = 'rgba(20,16,24,.75)'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(cx2 - 5, cy2 - f); c.quadraticCurveTo(cx2 - 2, cy2 - 2, cx2, cy2); c.quadraticCurveTo(cx2 + 2, cy2 - 2, cx2 + 5, cy2 - f); c.stroke(); }
+}
+// who someone is: the name their talk is spoken under
+// (the first speaker who is not one of the four heroes: they often speak first, about the person in front of them)
+const HERO_NAMES = { Runa: 1, Dask: 1, Maren: 1, Finch: 1, 'The Dungeon Master': 1 };
+const WHO = new WeakMap(), who = d => { if (!WHO.has(d)) { let n = ''; for (const k of JSON.stringify(d.script || d.say || '').matchAll(/\["(?:say|choice)","([^"]+)"/g)) if (!HERO_NAMES[k[1]]) { n = k[1]; break; } WHO.set(d, n); } return WHO.get(d); };
+const TRADE = wet => ({ wenna: ['Mind the step!', 'Wipe your boots.'], farmer: wet ? ['Wet one today.', 'Good for the fields.'] : ['Fine weather for it.', 'Rain by morning.'], oldmags: ['Back again?', 'You look thin.'], ama: ['Fresh catch!', 'Two for a copper.'], sailor: ["Wind's turning.", "Tide's in."], tam: ['Heard about the barrow?', 'Busy day?'], fisher: ["They're biting.", 'Quiet water today.'], fisher2: ["They're biting.", 'Mind the nets.'] });
+function lineFor(th, m, ph, t) {
+  const g = G.D.greetings || {}, n = who(th.def), e = g[n + '@' + m.id] || g[n], ch = G.flag('chapter') || 1, late = ph === 'dusk' || ph === 'night';
+  let list = null;
+  if (e) { let best = 0, low = 1e9; for (const k in e) { if (+k <= ch && +k > best) { best = +k; list = e[k]; } if (+k < low) low = +k; } if (!list) list = e[low]; }   // before their first chapter: their first lines
+  if (!list) list = TRADE(/rain|storm/.test(Field.wxNow() || ''))[th.def.sprite];
+  if (!list) list = late ? ['Evening.', 'Late for walking.', 'Mind the dark.'] : ph === 'dawn' ? ['Morning.', 'Early start?', 'Up with the birds.'] : ['Good day to you.', 'Well met.', 'Fine day for it.'];
+  return list[Math.floor(t / 6000 + th.x) % list.length];
+}
+// the bubble is a page element over the canvas, so its text is as crisp as the rest of the game's words
+let greet = null, gEl = null, gKey = '', drawnAt = 0;
+function showGreet() {
+  if (!UI.root) return;
+  if (!gEl) { gEl = document.createElement('div'); gEl.className = 'greet out'; UI.root.appendChild(gEl); }
+  if (!greet) { if (gKey) { gEl.classList.add('out'); gKey = ''; } return; }
+  const w = greet.text.length * 4.3 + 10, x = Math.round(Math.max(w / 2 + 2, Math.min(G.W - w / 2 - 2, greet.x))), k = greet.text + '|' + x + '|' + Math.round(greet.y);
+  if (k === gKey) return; gKey = k;
+  if (gEl.textContent !== greet.text) gEl.textContent = greet.text;
+  gEl.style.left = x + 'rem'; gEl.style.top = Math.round(greet.y) + 'rem'; gEl.style.setProperty('--tail', Math.round(greet.x - x) + 'rem'); gEl.classList.remove('out');
+}
+const fd0 = Field.draw; Field.draw = function () { greet = null; const r = fd0.apply(this, arguments); drawnAt = performance.now(); showGreet(); return r; };
+setInterval(() => { if (gKey && (G.scene !== 'field' || performance.now() - drawnAt > 150)) { greet = null; showGreet(); } }, 120);
 // 4, 5, 6: tasks, wildlife, a word as you pass; drawn after people, before the prompts
 const at1 = Field.afterThings; Field.afterThings = function (c, cx, cy) { if (at1) at1.apply(this, arguments); const m = Field.map, t = G.time; if (!m || G.opts.life === false) return; const out = !m.indoor && !m.def.dark;
   const S = (x, y) => [x * 16 - cx, y * 16 - cy], find = s => m.things.filter(th => th.def.sprite === s && Field.visible(th)), pos = th => S(th.x + th.ox * th.mt, th.y + th.oy * th.mt);
@@ -6445,24 +6534,39 @@ const at1 = Field.afterThings; Field.afterThings = function (c, cx, cy) { if (at
     // a fishing line off the jetty, and the bob
     for (const th of find('fisher2').concat(find('fisher'))) { const [x, y] = pos(th); const wet = (dx, dy) => m.t[th.y + dy] && /water|shallows/.test(m.t[th.y + dy][th.x + dx] || ''); if (wet(1, 0) || wet(1, 1) || wet(0, 1)) { const bx = x + 20, by = y + 26 + Math.sin(t / 500) * 1; c.strokeStyle = 'rgba(230,230,230,.7)'; c.lineWidth = 0.5; c.beginPath(); c.moveTo(x + 14, y + 1); c.quadraticCurveTo(x + 22, y + 6, bx, by); c.stroke(); c.fillStyle = '#e84a3a'; c.fillRect(bx - 1, by - 1, 2, 2); c.fillStyle = 'rgba(255,255,255,.5)'; c.fillRect(bx - 3, by + 1, 6, 1); } } }
   const ph = phase(), dark = ph === 'night';
+  if (NP.has(4) && m.indoor && !m.def.dark) { const inn = hasTables(m);
+    // the hearth: embers going up, now and then a pop
+    for (let yy = 0; yy < m.h; yy++) for (let xx = 0; xx < m.w; xx++) if (m.t[yy][xx] === 'hearth') { const [x, y] = S(xx, yy);
+      for (let i = 0; i < 6; i++) { const u = ((t / 1400) + i / 4 + Hn(xx, i) % 100 / 100) % 1, ex = x + 6 + (Hn(xx + i, yy) % 5) + Math.sin(u * 9 + i) * 1.5, ey = y + 10 - u * 14; c.fillStyle = u < 0.5 ? '#ffd070' : 'rgba(255,140,60,' + (1 - u).toFixed(2) + ')'; c.fillRect(Math.round(ex), Math.round(ey), 1, 1); }
+      if ((t % 2300) < 120) { c.fillStyle = '#fff0b0'; c.fillRect(x + 8, y + 7, 1, 1); c.fillRect(x + 7, y + 6, 1, 1); c.fillRect(x + 10, y + 5, 1, 1); } }
+    for (const th of m.things) { if (th.def.type !== 'npc' || !th.def.sprite || pix(th.def.sprite) || HERO[th.def.sprite] || !Field.visible(th) || th.mt) continue; const [x, y] = pos(th);
+      // the keeper wipes the counter in front of them
+      if (/^(counter|bars)$/.test(T_(m, th.x, th.y + 1))) { const w = Math.sin(t / 380 + th.x) * 4; c.fillStyle = '#e8e4d8'; c.fillRect(Math.round(x + 6 + w), y + 18, 4, 2); c.fillStyle = 'rgba(255,255,255,.35)'; c.fillRect(Math.round(x + 6 - w * 0.6), y + 19, 2, 1); continue; }
+      // a patron with a mug, where there are tables to drink at (not the children); a group lifts together now and then, and the mugs clink
+      if (!inn || KID[th.def.sprite]) continue;
+      const tb = nearTable(m, th.x, th.y), key = tb ? Hn(tb[0], tb[1]) % 9 : Hn(th.x, th.y) % 9, cyc = (t / 1000 + key) % 9, up = cyc > 7.6 && cyc < 8.6;
+      const side = (th.dir || th.def.dir) === 'left' ? -1 : 1, mx = x + 8 + side * 6, my = up ? y + 6 : y + 10;
+      c.fillStyle = '#8a5a2a'; c.fillRect(mx - 1, my, 3, 4); c.fillRect(mx + 1 + (side > 0 ? 1 : -3), my + 1, 1, 2); c.fillStyle = '#f4ecd0'; c.fillRect(mx - 1, my - 1, 3, 1);
+      if (up && cyc > 7.9 && cyc < 8.2) { c.fillStyle = '#fff'; c.fillRect(mx, my - 4, 1, 1); c.fillRect(mx - 1, my - 3, 3, 1); } }
+    // someone dozing: a slow z
+    for (const th of m.things) { if (th.def.type !== 'npc' || !th.def.sprite || pix(th.def.sprite) || HERO[th.def.sprite] || !Field.visible(th) || th.mt || !inn || KID[th.def.sprite] || !nearTable(m, th.x, th.y) || Hn(th.x, th.y) % 3) continue;
+      const [x, y] = pos(th), pp = Field.p; if (pp && Math.abs(pp.x - th.x) + Math.abs(pp.y - th.y) <= 2) continue; const u = (t / 2200 + th.x) % 1; c.save(); c.globalAlpha *= 1 - u; c.fillStyle = '#e8e4f4'; c.font = 'bold 6px ui-monospace, monospace'; c.fillText('z', x + 11 + u * 4, y - u * 8); c.restore(); } }
   if (NP.has(5) && out && !G.fast && !dark) {
     // butterflies over flowers
     let n = 0; for (let yy = 0; yy < m.h && n < 6; yy++) for (let xx = 0; xx < m.w && n < 6; xx++) if (m.t[yy][xx] === 'flowers' && Hn(xx, yy) % 3 === 0) { const [x, y] = S(xx, yy); if (x < -20 || x > G.W + 20 || y < -20 || y > G.H + 20) continue; n++;
       const ph = t / 700 + xx, bx = x + 8 + Math.sin(ph) * 7, by = y + 2 + Math.cos(ph * 1.7) * 4, open = Math.sin(t / 60 + xx) > 0, col = ['#f0e070', '#e8e8f8', '#e890d0'][Hn(xx, 5) % 3]; c.fillStyle = col; c.fillRect(bx - (open ? 2 : 1), by, open ? 2 : 1, 2); c.fillRect(bx + 1, by, open ? 2 : 1, 2); c.fillStyle = '#2a2020'; c.fillRect(bx, by, 1, 2); }
     // a bird's shadow crossing the ground
     { const p = (t / 7000) % 1, bx = -40 + p * (G.W + 80), by = 40 + p * 90, w = Math.sin(t / 120) * 2; c.fillStyle = 'rgba(10,20,10,.22)'; c.beginPath(); c.moveTo(bx - 7, by - w); c.quadraticCurveTo(bx, by + 2, bx + 7, by - w); c.lineTo(bx, by + 3); c.closePath(); c.fill(); }
+    if (Field.p) drawWild(c, m, S, t);
     if (/saltmere/.test(m.id)) { // gulls on the wind, and a fish jumping
       for (let i = 0; i < 3; i++) { const p = ((t / 9000) + i * 0.33) % 1, gx = G.W + 20 - p * (G.W + 60), gy = 30 + i * 22 + Math.sin(t / 900 + i) * 6, f = Math.sin(t / 150 + i) * 2; c.strokeStyle = '#f4f4f4'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(gx - 5, gy - f); c.quadraticCurveTo(gx - 2, gy - 3, gx, gy); c.quadraticCurveTo(gx + 2, gy - 3, gx + 5, gy - f); c.stroke(); }
       const jp = (t % 3000) / 3000; if (jp < 0.3) { let wx = null, wy = null; for (let yy = Math.floor(cy / 16) + 3; yy < m.h && wx == null; yy++) for (let xx = Math.floor(cx / 16) + 4; xx < m.w; xx++) if (m.t[yy][xx] === 'water') { wx = xx; wy = yy; break; }
         if (wx != null) { const [x, y] = S(wx + 2, wy + 1), a = jp / 0.3, fy = y + 8 - Math.sin(a * Math.PI) * 9; c.fillStyle = '#c8d0d8'; c.save(); c.translate(x + 4 + a * 8, fy); c.rotate(-0.8 + a * 1.6); c.fillRect(-3, -1, 6, 2); c.fillRect(3, -2, 1, 4); c.restore(); c.fillStyle = 'rgba(255,255,255,.7)'; c.fillRect(x, y + 9, 3, 1); c.fillRect(x + 12, y + 9, 3, 1); } } } }
   if (NP.has(6) && Field.p && !still() && !Field.p.moving) { // a word as you stop by
     const p = Field.p, px = p.x * 16 - cx, py = p.y * 16 - cy; let best = null, bd = 1e9;
-    for (const th of m.things) if (th.def.type === 'npc' && th.def.sprite && !pix(th.def.sprite) && Field.visible(th) && !Field.questMark(th)) { const [x, y] = pos(th), d = Math.hypot(x - px, y - py); if (d < bd) { bd = d; best = th; } }
-    if (best && bd < 40) { const [x, y] = pos(best), late = ph === 'dusk' || ph === 'night', wet = /rain|storm/.test(Field.wxNow() || '');
-      const LINES = { wenna: ['Mind the step!', 'Wipe your boots.'], farmer: wet ? ['Wet one today.', 'Good for the fields.'] : ['Fine weather for it.', 'Rain by morning.'], oldmags: ['Back again?', 'You look thin.'], ama: ['Fresh catch!', 'Two for a copper.'], sailor: ['Wind\'s turning.', 'Tide\'s in.'], tam: ['Heard about the barrow?', 'Busy day?'], fisher: ['They\'re biting.', 'Quiet water today.'] };
-      const list = LINES[best.def.sprite] || (late ? ['Evening.', 'Late for walking.'] : ph === 'dawn' ? ['Morning.', 'Early start?'] : ['Good day to you.', 'Well met.']), text = list[Math.floor(t / 6000 + best.x) % list.length];
-      c.save(); c.font = '7px ui-monospace, Menlo, Consolas, monospace'; const w = Math.ceil(c.measureText(text).width) + 8, bx = Math.round(Math.max(2, Math.min(G.W - w - 2, x + 8 - w / 2))), by = Math.round(y - 20); c.fillStyle = '#f6f0e2'; c.strokeStyle = '#2a2230'; c.lineWidth = 1; c.beginPath(); c.roundRect(bx + 0.5, by + 0.5, w, 11, 3); c.fill(); c.stroke();
-      c.beginPath(); c.moveTo(x + 6, by + 11); c.lineTo(x + 8, by + 15); c.lineTo(x + 10, by + 11); c.fill(); c.fillStyle = '#2a2230'; c.textBaseline = 'top'; c.fillText(text, bx + 4, by + 3); c.restore(); } }
+    for (const th of m.things) if (th.def.type === 'npc' && th.def.sprite && !pix(th.def.sprite) && !HERO[th.def.sprite] && Field.visible(th) && !Field.questMark(th) && (who(th.def) || TRADE(false)[th.def.sprite])) { const [x, y] = pos(th), d = Math.hypot(x - px, y - py); if (d < bd) { bd = d; best = th; } }
+    if (best && bd < 40) { const [x, y] = pos(best); greet = { text: lineFor(best, m, ph, t), x: x + 8, y: y - 3 }; } }
+
 };
 })();
 
@@ -6485,7 +6589,7 @@ const at1 = Field.afterThings; Field.afterThings = function (c, cx, cy) { if (at
     if (t < DAWN + DAYLEN) return { phase: 'day', k: 0, warm: 0 };
     if (t < DAWN + DAYLEN + DUSK) { const u = (t - DAWN - DAYLEN) / DUSK; return { phase: 'dusk', k: u, warm: Math.sin(Math.PI * u), tint: [240, 146, 96] }; }
     return { phase: 'night', k: 1, warm: 0 }; };
-  G.isNight = () => G.sky().k > 0.6;
+  G.isNight = () => G.opts.daynight !== false && G.sky().k > 0.6;   // with day and night off, it is always day
   G.hourText = () => { const h = (G.clock() + 5) % 24, hh = Math.floor(h), mm = Math.floor((h - hh) * 60); return (hh < 10 ? '0' : '') + hh + ':' + (mm < 10 ? '0' : '') + mm; };
   // the clock runs while you walk about
   const up0 = Field.update; Field.update = function (dt) { const r = up0.apply(this, arguments);
@@ -13039,7 +13143,7 @@ Menu.setVol = function (which, d, wrap) {
   if (which === 'sfx' && v) G.audio.sfx('select');
   return Menu.volText(v);
 };
-Menu.OPT_ORDER = [0, 1, 2, 6, 7, 8, 9, 12, 13, 14, 15, 16, 10, 11, 17, 5, 3, 4];   // the Options rows' values, in the order they are listed
+Menu.OPT_ORDER = [0, 1, 2, 6, 7, 8, 9, 12, 13, 14, 15, 16, 10, 11, 17, 18, 19, 5, 3, 4];   // the Options rows' values, in the order they are listed
 Menu.options = async function () {
   let start = 0;
   for (;;) {
@@ -13055,9 +13159,9 @@ Menu.options = async function () {
       title: 'Options', style: Menu.NAV + 'width:164rem;max-height:186rem;', start,   // scrolls, clear of the description box below
       items: [
         { label: 'Music volume', right: Menu.volText(G.volMusic()), value: 0, vol: 'music' }, { label: 'Sound volume', right: Menu.volText(G.volSfx()), value: 1, vol: 'sfx' },
-        { label: 'Text', right: G.opts.textFast ? 'Fast' : 'Normal', value: 2 }, { label: 'Difficulty', right: B.diff().name, value: 6 }, { label: 'Battle board', right: G.opts.bview === 'flat' ? 'Flat' : 'Diamond', value: 7 }, { label: 'Battle speed', right: (B.SPEEDS[G.opts.bspeed || 'fast'] || B.SPEEDS.fast).name, value: 8 }, { label: 'Party chatter', right: B.chatter().name, value: 9 }, { label: 'Enemy health', right: G.opts.foeHp === 'always' ? 'Always' : 'On hover', value: 12 }, { label: 'Battle zoom', right: { auto: 'Auto', on: 'On', off: 'Off' }[G.opts.bzoom || 'auto'], value: 13 }, { label: 'Battle figures', right: G.opts.figures === 'classic' ? 'Classic' : 'Heroic', value: 14 }, { label: 'DM from behind', right: G.opts.dmBack === 'hide' ? 'Hidden' : 'Faint', value: 15 }, { label: 'Board framing', right: G.opts.bclose === false ? 'Wide' : 'Close', value: 16 }, { label: 'Always run', right: G.opts.alwaysRun ? 'On' : 'Off', value: 10 }, { label: 'Interact prompts', right: G.opts.prompts === false ? 'Off' : 'On', value: 11 }, { label: 'Town life', right: G.opts.life === false ? 'Off' : 'On', value: 17 }, { label: 'Controls', value: 5 }, { label: 'Export save', value: 3 }, { label: 'Import save', value: 4 }
+        { label: 'Text', right: G.opts.textFast ? 'Fast' : 'Normal', value: 2 }, { label: 'Difficulty', right: B.diff().name, value: 6 }, { label: 'Battle board', right: G.opts.bview === 'flat' ? 'Flat' : 'Diamond', value: 7 }, { label: 'Battle speed', right: (B.SPEEDS[G.opts.bspeed || 'fast'] || B.SPEEDS.fast).name, value: 8 }, { label: 'Party chatter', right: B.chatter().name, value: 9 }, { label: 'Enemy health', right: G.opts.foeHp === 'always' ? 'Always' : 'On hover', value: 12 }, { label: 'Battle zoom', right: { auto: 'Auto', on: 'On', off: 'Off' }[G.opts.bzoom || 'auto'], value: 13 }, { label: 'Battle figures', right: G.opts.figures === 'classic' ? 'Classic' : 'Heroic', value: 14 }, { label: 'DM from behind', right: G.opts.dmBack === 'hide' ? 'Hidden' : 'Faint', value: 15 }, { label: 'Board framing', right: G.opts.bclose === false ? 'Wide' : 'Close', value: 16 }, { label: 'Always run', right: G.opts.alwaysRun ? 'On' : 'Off', value: 10 }, { label: 'Interact prompts', right: G.opts.prompts === false ? 'Off' : 'On', value: 11 }, { label: 'Town life', right: G.opts.life === false ? 'Off' : 'On', value: 17 }, { label: 'Day and night', right: G.opts.daynight === false ? 'Off' : 'On', value: 18 }, { label: 'Ground detail', right: G.opts.detail === false ? 'Off' : 'On', value: 19 }, { label: 'Controls', value: 5 }, { label: 'Export save', value: 3 }, { label: 'Import save', value: 4 }
       ],
-      onSide: (it, d) => it.vol ? Menu.setVol(it.vol, d) : null, onMove: it => side(it.value) || Menu.desc(['Music volume: left and right to set it, 0 to 10.', 'Sound effects volume: left and right to set it.', 'How quickly text and battle messages move.', 'Show a save code you can copy.', 'Load a game from a save code.', 'See and change which keys do what.', 'Easy: enemies have a quarter less health and hit a quarter softer. Hard: a fifth more health, and they hit harder. Change it any time.', G.keyText('Diamond: the battle seen from an angle, with high ground standing up; turn it with {rot_l} and {rot_r} (or the buttons by the board). Flat: straight down. Switch any time, even mid-fight with {bview}.'), 'How quickly fights move: how long each message stays up and how fast pieces move and strike. Routine hits and misses are always quicker, since their numbers pop up over the pieces. Press to skip any message.', 'How often the party talks during a fight, in speech bubbles over their heads. The bubbles never hold up play.', 'Walk at a run without holding the Run key (Shift). With it on, holding Run walks.', 'A small key over whatever you can talk to, search or use when you face it.', 'On hover: an enemy\'s health bar shows only while you point at it or aim at it; otherwise read its wounds. Hurt foes bleed or crack, badly hurt ones darken, and one near death trembles. Always: every bar shows.', 'Auto: on a phone or tablet the board zooms in and follows whoever\'s turn it is (or your aim). On: always. Off: never. The 🔍 button by the board flips it for one fight.', 'Heroic: every figure on the board as a realistic painted miniature. Classic: the earlier, rounder figures with bigger heads.', 'When you turn the diamond board round to the Dungeon Master\'s side of the table. Faint: he and his screen fade to a see-through outline over your shoulder. Hidden: they are left out altogether.', 'How the diamond board is framed in a fight. Close: the camera closes in on the board for bigger squares, with the DM tucked in at the top. Wide: the whole table and room.', 'Townsfolk and animals moving about, greeting you as you pass, and birds and butterflies outdoors. Off keeps the towns still.'][it.value])
+      onSide: (it, d) => it.vol ? Menu.setVol(it.vol, d) : null, onMove: it => side(it.value) || Menu.desc(['Music volume: left and right to set it, 0 to 10.', 'Sound effects volume: left and right to set it.', 'How quickly text and battle messages move.', 'Show a save code you can copy.', 'Load a game from a save code.', 'See and change which keys do what.', 'Easy: enemies have a quarter less health and hit a quarter softer. Hard: a fifth more health, and they hit harder. Change it any time.', G.keyText('Diamond: the battle seen from an angle, with high ground standing up; turn it with {rot_l} and {rot_r} (or the buttons by the board). Flat: straight down. Switch any time, even mid-fight with {bview}.'), 'How quickly fights move: how long each message stays up and how fast pieces move and strike. Routine hits and misses are always quicker, since their numbers pop up over the pieces. Press to skip any message.', 'How often the party talks during a fight, in speech bubbles over their heads. The bubbles never hold up play.', 'Walk at a run without holding the Run key (Shift). With it on, holding Run walks.', 'A small key over whatever you can talk to, search or use when you face it.', 'On hover: an enemy\'s health bar shows only while you point at it or aim at it; otherwise read its wounds. Hurt foes bleed or crack, badly hurt ones darken, and one near death trembles. Always: every bar shows.', 'Auto: on a phone or tablet the board zooms in and follows whoever\'s turn it is (or your aim). On: always. Off: never. The 🔍 button by the board flips it for one fight.', 'Heroic: every figure on the board as a realistic painted miniature. Classic: the earlier, rounder figures with bigger heads.', 'When you turn the diamond board round to the Dungeon Master\'s side of the table. Faint: he and his screen fade to a see-through outline over your shoulder. Hidden: they are left out altogether.', 'How the diamond board is framed in a fight. Close: the camera closes in on the board for bigger squares, with the DM tucked in at the top. Wide: the whole table and room.', 'Townsfolk and animals moving about, greeting you as you pass, and birds and butterflies outdoors. Off keeps the towns still.', 'The day turns to dusk and night as you walk about (a day is 24 minutes), with lit windows and fireflies after dark. Off: always day.', 'Finer ground outside: wavy edges between grass, sand and water, cobbles and ruts, glints on the water, and trees that sway. Off: the plain tiles.'][it.value])
     });
     if (pick == null) return false;
     start = Menu.OPT_ORDER.indexOf(pick);   // the list's start is a row, the pick a value
@@ -13068,6 +13172,8 @@ Menu.options = async function () {
     else if (pick === 10) G.opts.alwaysRun = !G.opts.alwaysRun;
     else if (pick === 11) G.opts.prompts = G.opts.prompts === false;
     else if (pick === 14) { G.opts.figures = G.opts.figures === 'classic' ? 'heroic' : 'classic'; B.clearPieces(); if (Field.hudEl) Field.hud(true); if (G.scene === 'battle' && B.drawTurns) B.drawTurns(); }   // every face repaints: leader bar, turn chips, and (as they open) dialogue and biographies
+    else if (pick === 18) G.opts.daynight = G.opts.daynight === false;
+    else if (pick === 19) G.opts.detail = G.opts.detail === false;
     else if (pick === 17) G.opts.life = G.opts.life === false;
     else if (pick === 16) G.opts.bclose = G.opts.bclose === false ? true : false;
     else if (pick === 15) G.opts.dmBack = G.opts.dmBack === 'hide' ? 'ghost' : 'hide';
@@ -13458,19 +13564,19 @@ Menu.shop = async function (shopId) {
      foot in it; places show once found. */
   const WORLD = {
     // id: [x, y, kind]   kind: town, city, wild (open country), dun (dungeon), pz (puzzle dungeon)
-    brackenford: [214, 266, 'town'], thornwood: [214, 216, 'wild'], mill: [166, 214, 'wild'], barrow1: [216, 178, 'dun'],
-    hollowbarrow: [250, 200, 'pz'], chapel: [188, 230, 'dun'], oldtower: [244, 226, 'dun'], digsite: [192, 196, 'dun'],
-    millrace: [146, 200, 'pz'], cistern: [190, 278, 'dun'],
-    saltmere: [84, 252, 'town'], wreck: [50, 268, 'wild'], saltpans: [114, 272, 'wild'], seacave: [110, 240, 'dun'], seacaves: [62, 234, 'pz'],
-    mirefen: [124, 198, 'wild'], abbey1: [152, 176, 'dun'], belltower: [116, 174, 'dun'], tidemill: [92, 184, 'wild'],
-    smugglers: [140, 214, 'dun'], drownedchapel: [104, 214, 'pz'],
+    brackenford: [214, 266, 'town'], thornwood: [214, 216, 'wild'], mill: [258, 202, 'wild'], barrow1: [216, 178, 'dun'],
+    hollowbarrow: [244, 228, 'pz'], chapel: [270, 238, 'dun'], oldtower: [178, 198, 'dun'], digsite: [196, 246, 'dun'],
+    millrace: [278, 212, 'pz'], cistern: [190, 278, 'dun'],
+    saltmere: [84, 252, 'town'], wreck: [54, 228, 'wild'], saltpans: [118, 280, 'wild'], seacave: [112, 260, 'dun'], seacaves: [56, 262, 'pz'],
+    mirefen: [128, 214, 'wild'], abbey1: [172, 206, 'dun'], belltower: [140, 186, 'dun'], tidemill: [160, 232, 'wild'],
+    smugglers: [100, 222, 'dun'], drownedchapel: [158, 200, 'pz'],
     frostpass: [214, 86, 'wild'], karrow: [222, 122, 'town'], cairn1: [212, 46, 'dun'], icecaves: [166, 86, 'dun'],
-    falls: [262, 80, 'wild'], iceshrine: [276, 60, 'dun'], echospire: [270, 100, 'pz'], watchtower: [186, 62, 'dun'],
-    goblinden: [242, 58, 'dun'], icehalls: [178, 110, 'pz'],
+    falls: [262, 80, 'wild'], iceshrine: [276, 60, 'dun'], echospire: [270, 100, 'pz'], watchtower: [256, 66, 'dun'],
+    goblinden: [174, 102, 'dun'], icehalls: [242, 100, 'pz'],
     highmoor: [330, 170, 'city'], undercroft: [322, 194, 'dun'], lampvault: [344, 204, 'pz'], archive: [310, 156, 'pz'],
     chtower: [348, 152, 'dun'], printshop: [304, 182, 'dun'], sewer4: [360, 176, 'dun'],
-    ashfall: [326, 272, 'town'], ashroad: [368, 260, 'wild'], hollow1: [404, 246, 'dun'], cinderkeep: [374, 288, 'dun'],
-    greyhold: [356, 236, 'dun'], mirror: [388, 230, 'dun'], ashchapel: [350, 296, 'dun'], cindercave: [306, 290, 'dun'], smithdeep: [304, 256, 'pz']
+    ashfall: [326, 272, 'town'], ashroad: [368, 260, 'wild'], hollow1: [404, 246, 'dun'], cinderkeep: [374, 228, 'dun'],
+    greyhold: [356, 236, 'dun'], mirror: [386, 292, 'dun'], ashchapel: [350, 296, 'dun'], cindercave: [306, 290, 'dun'], smithdeep: [304, 256, 'pz']
   };
   const PARENT = {
     tavern: 'brackenford', shop: 'brackenford', smithy: 'brackenford', temple: 'brackenford', ossuary: 'barrow1', barrow2: 'barrow1',
@@ -13480,17 +13586,20 @@ Menu.shop = async function (shopId) {
     catacombs1: 'undercroft', catacombs2: 'undercroft', charnel: 'undercroft', lamphall: 'hollow1', hollow2: 'hollow1', hollow3: 'hollow1'
   };
   const REGIONS = [
-    { name: 'The Vale', x: 214, y: 246, maps: ['brackenford', 'thornwood', 'mill', 'barrow1'], box: [140, 160, 280, 300] },
+    { name: 'The Vale', x: 262, y: 258, maps: ['brackenford', 'thornwood', 'mill', 'barrow1'], box: [140, 160, 280, 300] },
     { name: 'The Salt Coast', x: 124, y: 302, maps: ['saltmere', 'mirefen', 'wreck', 'saltpans', 'abbey1'], box: [28, 150, 170, 310] },
     { name: 'The Frostlands', x: 214, y: 26, maps: ['frostpass', 'karrow', 'falls', 'cairn1'], box: [120, 0, 310, 140] },
     { name: 'The High Moor', x: 344, y: 132, maps: ['highmoor', 'undercroft'], box: [282, 40, 424, 215] },
     { name: 'The Ashlands', x: 366, y: 322, maps: ['ashfall', 'ashroad', 'hollow1'], box: [282, 215, 424, 344] }
   ];
   const ROADS = [['brackenford', 'thornwood'], ['thornwood', 'mill'], ['thornwood', 'barrow1'], ['saltmere', 'mirefen'], ['mirefen', 'abbey1'],
-    ['saltmere', 'wreck'], ['saltmere', 'saltpans'], ['frostpass', 'karrow'], ['frostpass', 'cairn1'], ['frostpass', 'icecaves'], ['frostpass', 'falls'],
+    ['saltmere', 'wreck'], ['saltmere', 'saltpans'], ['mirefen', 'tidemill'], ['frostpass', 'karrow'], ['frostpass', 'cairn1'], ['frostpass', 'icecaves'], ['frostpass', 'falls'],
     ['ashfall', 'ashroad'], ['ashroad', 'hollow1'], ['highmoor', 'undercroft']];
   // the long roads between the regions, walked between chapters: [a, b, bend]
-  const HIGHWAYS = [['brackenford', 'saltmere', [150, 286]], ['brackenford', 'karrow', [254, 170]], ['karrow', 'highmoor', [290, 128]], ['highmoor', 'ashfall', [300, 226]]];
+  // Each leaves and arrives by the gate the town really has: Brackenford's south bridge, Saltmere's north road, Karrow's
+  // south road, Highmoor's south gate, Ashfall's west road. [a, b, out of a, into b]
+  const HIGHWAYS = [['brackenford', 'saltmere', [206, 316], [92, 176]], ['saltmere', 'karrow', [84, 170], [214, 176]], ['karrow', 'highmoor', [232, 196], [326, 232]],
+    ['highmoor', 'ashfall', [322, 226], [268, 268]], ['brackenford', 'ashfall', [226, 318], [270, 290]]];
   const LAND = [[66, 0], [60, 36], [68, 74], [60, 112], [70, 148], [56, 182], [38, 212], [26, 244], [32, 272], [52, 298], [88, 310], [138, 314], [188, 324], [236, 330], [276, 324], [300, 336], [306, 344], [424, 344], [424, 0]];
   // shorter names for the map, where the full one would crowd its neighbours
   const SHORT = { wreck: 'The Wreck', saltpans: 'Salt Pans', tidemill: 'Tide Mill', frostpass: 'Frost Pass', falls: 'Frozen Falls', ashroad: 'Ashen Road', mill: "Teague's Mill" };
@@ -13520,7 +13629,7 @@ Menu.shop = async function (shopId) {
     const blot = (x, y, rx, ry, col, n) => { for (let i = 0; i < (n || 26); i++) { const a = R() * 6.28, d = Math.sqrt(R()); c.fillStyle = col; c.beginPath(); c.ellipse(x + Math.cos(a) * rx * d, y + Math.sin(a) * ry * d, rx * 0.28, ry * 0.28, 0, 0, 7); c.fill(); } };
     blot(214, 70, 110, 70, 'rgba(235,240,248,.22)', 40);          // snowfields in the north
     blot(214, 250, 70, 50, 'rgba(150,170,90,.13)');               // the green vale
-    blot(124, 200, 46, 34, 'rgba(110,120,80,.20)');               // the fen
+    blot(128, 214, 46, 30, 'rgba(110,120,80,.20)');               // the fen
     blot(334, 172, 60, 46, 'rgba(150,140,110,.18)');              // the moor
     blot(364, 282, 76, 60, 'rgba(70,60,60,.30)', 40);             // the ashlands
     for (let i = 0; i < 220; i++) { const x = 290 + R() * 134, y = 220 + R() * 124; c.fillStyle = 'rgba(50,40,40,.18)'; c.fillRect(x, y, 1.5, 1.5); }
@@ -13529,9 +13638,9 @@ Menu.shop = async function (shopId) {
     const river = (pts, w) => { c.lineWidth = w; c.beginPath(); c.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length - 1; i++) c.quadraticCurveTo(pts[i][0], pts[i][1], (pts[i][0] + pts[i + 1][0]) / 2, (pts[i][1] + pts[i + 1][1]) / 2); const l = pts[pts.length - 1]; c.lineTo(l[0], l[1]); c.stroke(); };
     river([[246, 96], [240, 140], [262, 176], [238, 206], [252, 244], [244, 292], [262, 334]], 2.2);
     river([[176, 98], [150, 130], [132, 168], [96, 180], [70, 168], [58, 158]], 1.6);
-    c.fillStyle = '#5d8fb2'; c.beginPath(); c.ellipse(118, 186, 9, 5, -0.3, 0, 7); c.fill();    // the mere in the fen
+    c.fillStyle = '#5d8fb2'; c.beginPath(); c.ellipse(136, 226, 9, 5, -0.3, 0, 7); c.fill();    // the mere in the fen
     // the fen: reeds and pools
-    for (let i = 0; i < 70; i++) { const a = R() * 6.28, d = Math.sqrt(R()), x = 124 + Math.cos(a) * 44 * d, y = 200 + Math.sin(a) * 30 * d; if (nearPlace(x, y, 7)) continue;
+    for (let i = 0; i < 70; i++) { const a = R() * 6.28, d = Math.sqrt(R()), x = 128 + Math.cos(a) * 44 * d, y = 214 + Math.sin(a) * 28 * d; if (nearPlace(x, y, 7)) continue;
       if (R() < 0.3) { c.fillStyle = 'rgba(80,120,150,.6)'; c.beginPath(); c.ellipse(x, y, 2.5, 1.2, 0, 0, 7); c.fill(); }
       else { c.strokeStyle = 'rgba(70,90,40,.7)'; c.lineWidth = 0.8; c.beginPath(); c.moveTo(x, y); c.lineTo(x - 1, y - 4); c.moveTo(x + 1.5, y); c.lineTo(x + 2, y - 3.5); c.stroke(); } }
     // forests: the Thornwood, and woods by the mill
@@ -13627,11 +13736,11 @@ Menu.shop = async function (shopId) {
     const open = REGIONS.map(r => r.maps.some(isSeen) || (here && r.maps.indexOf(here) >= 0) || Object.keys(WORLD).some(id => isSeen(id) && WORLD[id][0] >= r.box[0] && WORLD[id][0] < r.box[2] && WORLD[id][1] >= r.box[1] && WORLD[id][1] < r.box[3]));
     // roads first, under everything: the long roads between regions, then the local ones
     c.lineCap = 'round';
-    for (const [a, b, bend] of HIGHWAYS) {
+    for (const [a, b, bend, bend2] of HIGHWAYS) {
       if (!isSeen(a) || !isSeen(b)) continue;
       const p = WORLD[a], q = WORLD[b];
       c.setLineDash([3, 3]); c.strokeStyle = 'rgba(110,70,30,.75)'; c.lineWidth = 1.6;
-      c.beginPath(); c.moveTo(p[0], p[1]); c.quadraticCurveTo(bend[0], bend[1], q[0], q[1]); c.stroke();
+      c.beginPath(); c.moveTo(p[0], p[1]); if (bend2) c.bezierCurveTo(bend[0], bend[1], bend2[0], bend2[1], q[0], q[1]); else c.quadraticCurveTo(bend[0], bend[1], q[0], q[1]); c.stroke();
     }
     c.setLineDash([]);
     for (const [a, b] of ROADS) {
@@ -13720,6 +13829,7 @@ Menu.shop = async function (shopId) {
       view = pick;
     }
   };
+  Menu.WORLDMAP = { WORLD, PARENT, ROADS, HIGHWAYS, REGIONS };   // for the tests (tools: map directions)
 })();
 
 /* ===== src/main.js ===== */
@@ -16989,7 +17099,7 @@ window.addEventListener('load', function () {
 
   D.scripts.ch2road = [['choice', null, 'The mended bridge. The south road runs on to Saltmere and the fens.', [
     ['Take the road south', [['if', 'chapter>=2', [['warp', 'saltmere', 'n', 'down']], [['run', 'ch2start']]]]],
-    ['North into the hills, to Karrow Hold', [['run', 'ch3road']], 'ch2done'],
+    ['Round to the northern hills, to Karrow Hold', [['run', 'ch3road']], 'ch2done'],
     ['The road to Highmoor', [['run', 'ch4road']], 'ch3done'],
     ['East, to Ashfall and the Ashen Road', [['run', 'ch5road']], 'ch4done'],
     ['Not yet', []]
@@ -19277,8 +19387,8 @@ window.addEventListener('load', function () {
         ['choice', null, 'The north gate. Beyond it, the Frost Pass climbs toward the Cairn.', [['Go up into the pass', [['warp', 'frostpass', 's', 'up']]], ['Not yet', []]]]
       ], [['say', 'Clan Guard', 'Nobody goes up to the Cairn until the Chief says so. Oathbreakers least of all.']]]] },
       n: { type: 'obj', gfx: 'path', under: 'path', out: 'up', script: [['choice', null, 'The south road, out of the hills.', [
-        ['South to Saltmere', [['warp', 'saltmere', 'n', 'down']]],
-        ['South-west to Brackenford', [['warp', 'brackenford', 'z', 'up']]],
+        ['South to Brackenford', [['warp', 'brackenford', 'z', 'up']]],
+        ['South-west to Saltmere', [['warp', 'saltmere', 'n', 'down']]],
         ['South-east, to Highmoor', [['run', 'ch4road']], 'ch3done'],
         ['Stay in Karrow Hold', []]
       ]]] },
@@ -20797,8 +20907,8 @@ window.addEventListener('load', function () {
       n: { type: 'obj', gfx: 'path', under: 'path', out: 'up', script: [['choice', null, 'The south gate of Highmoor.', [
         ['The road to Brackenford', [['warp', 'brackenford', 'z', 'up']]],
         ['The road to Saltmere', [['warp', 'saltmere', 'n', 'down']]],
-        ['The road north, to Karrow Hold', [['warp', 'karrow', 'n', 'up']]],
-        ['East, to Ashfall and the Ashen Road', [['run', 'ch5road']], 'ch4done'],
+        ['The road to Karrow Hold, in the north', [['warp', 'karrow', 'n', 'up']]],
+        ['South, to Ashfall and the Ashen Road', [['run', 'ch5road']], 'ch4done'],
         ['Stay in Highmoor', []]
       ]]] },
       a: { type: 'obj', gfx: 'door', under: 'stonewall', out: 'down', script: [['if', 'q.main4=1', [['run', 'feast']], [
@@ -23831,6 +23941,170 @@ window.addEventListener('load', function () {
 
 })();
 
+/* ===== data/ch9_world/greetings.js ===== */
+/* What townsfolk say as you stop beside them (src/fieldlife.js draws the bubble). Keyed by the name they speak under;
+   'Name@map' first, for two people who share a name. Each entry is { chapter: [lines] }: the highest chapter not past
+   the current one is used, so a line holds until a later chapter changes it. Anyone not listed falls back to their
+   trade's lines, then to a greeting for the time of day. Keep lines short: one bubble, no more than about 30 letters. */
+(function () {
+  G.D.greetings = {
+    // Brackenford
+    'Old Pell': { 1: ["Graves don't dig themselves.", 'Mind the yew roots.'], 2: ['He stays put now. Thanks.', 'Quiet nights in the yard.'], 5: ['The ground feels uneasy.', "Barrows don't sleep well."] },
+    'Wenna': { 1: ['Mind the step!', 'Wipe your boots.'], 2: ['Tam talks of nothing but you.', 'Wipe your boots, heroes.'] },
+    'Hobb': { 1: ["Grey robes. I don't like it.", 'Highmoor money, mark me.'], 4: ['Orrin and Sons. Told you.', 'Highmoor money. Always.'] },
+    'Tam': { 1: ['Seen any goblins?', "I'm going to be a hero too."], 2: ['Did you see the sea?', 'Tell me about the Abbey!'], 3: ['Is it true about the bear?', 'Was it cold up north?'] },
+    'Garrick': { 1: ['Grey robes, I tell you.', 'Keep your silver close.'], 2: ['Sleeping better these days.', 'No more grey robes. Good.'] },
+    'Old Mags': { 1: ['Back again?', 'You look thin.'], 2: ['Still singing, dear?', 'You look thin. Eat.'] },
+    'Urchin@brackenford': { 1: ['Got a copper?', 'I know a short cut.'], 2: ["The stone's lucky now. Ish.", 'Got a copper?'] },
+    'Bram': { 1: ['Mind my chairs.', 'Boots off the table.'] },
+    'Merchant@tavern': { 1: ['Safe roads. Well. Safer.', 'Buying or selling?'] },
+    'Old Soldier': { 1: ['All go for the same one.', 'Keep your shield up.'] },
+    'Alf the Woodcutter': { 1: ['Mind the west track.', 'Lights at the tower again.'], 2: ['Wood is quiet now.', 'Good timber this year.'] },
+    'Teague': { 1: ["Wind's good for milling.", 'Flour on your boots.'] },
+    'Odo': { 1: ['Palecaps! Lovely.', 'Mind the jars.'] },
+    // Saltmere
+    'Fisherwife': { 2: ['Smell that? Low tide.', 'Boats are out again.'] },
+    'Boy@saltmere': { 2: ['I found a crab!', "Mam says I'm to stay ashore."] },
+    'Bastian': { 2: ['Pip still talks of the crab.', "The lamp's burning."] },
+    'Brother Coll': { 2: ['The drowned come home!', 'The Hand keeps its word!'] },
+    'Mags': { 2: ['You lot again.', "Chowder's whatever came up."] },
+    'Pettibone': { 2: ['Nothing that bites!', 'Rope? Salt? Draughts?'] },
+    'Rook': { 2: ['Sea-iron. Lives longer.', "Don't drip on the stock."] },
+    'Sulky Sailor': { 2: ['Staying ashore. Getting fat.', "Wind's turning."] },
+    'Net-mender': { 2: ['Mind the nets.', 'Hold this end?'] },
+    'Snik': { 2: ['Eels! Half price!', 'Three-quarters! Final!'] },
+    // Karrow
+    'Girl@karrow': { 3: ['A bear in a coat!', 'Can I hold your sword?'] },
+    'Weaver': { 3: ['Cold one coming.', 'Mind the ice by the well.'], 4: ['The Cairn lamp is bright.', 'Cold one coming.'] },
+    'Asta': { 3: ['KETTLE! SNORRI! Heel!', 'Have you seen my dogs?'] },
+    'Hunter': { 3: ['White bear tracks again.', 'Stay off the pass at night.'] },
+    'Old Trapper': { 3: ['Polite goblins. Imagine.', 'Snow by dark.'] },
+    'Elder Gudrun': { 3: ['Hm. Keep warm.', 'Mind the old words.'] },
+    'Hrolf': { 3: ['Hm.', 'Bigger than I remembered.'] },
+    'Solveig the Skald': { 3: ['Every stone has a song.', 'Sing it wrong. It is right.'] },
+    'Clan Guard': { 3: ['Coin is coin.', 'Move along.'] },
+    'Ragna': { 3: ['Mead by the fire.', 'Shut the door, it snows.'] },
+    'Ulf': { 3: ['Come back down alive.', 'Furs. Salves. Sense.'] },
+    // Highmoor
+    'Noble@highmoor': { 4: ['Do you do parties?', 'How quaint.'] },
+    'Washerwoman': { 4: ['Everyone owes Orrin.', 'Mind the suds!'] },
+    'City Guard': { 4: ['Mind your purse.', "Mind the Chancellor's men."] },
+    'Herald': { 4: ['Hear ye! Hear ye!', 'News, fresh news!'] },
+    'Heckler': { 4: ['Nice hat. Not.', 'Boo! ...Sorry.'] },
+    'Bored Guard': { 4: ['Nothing happens here.', 'Is it lunch yet?'] },
+    'Urchin@highmoor': { 4: ['Spare a copper, sir?', 'I never touched your purse.'] },
+    'Pot-boy': { 4: ['Was the giant big?', 'More ale?'] },
+    'Olwen': { 4: ['Sixty a night.', 'Unless the Duke is paying.'] },
+    'Clerk': { 4: ['Everybody owes Orrin.', 'Sums, sums, sums.'] },
+    'Dace': { 4: ['Highmoor steel.', 'Best edge in the city.'] },
+    // Ashfall
+    'Healer': { 5: ['Eat. Then sleep.', 'A cot and a hot meal.'] },
+    'Quartermaster': { 5: ['Take what you need.', 'Pay what you can.'] },
+    'Sutler': { 5: ['Last stop. Prices to match.', 'Ash in everything.'] },
+    'Young Recruit': { 5: ['Is it always this quiet?', 'My spear is very clean.'] },
+    'Camp Smith': { 5: ['Mind your fingers.', 'Fresh off the stone.'] },
+    'Ducal Guard': { 5: ["Twenty years at Corr's door.", 'Now we knock.'] },
+    'Jory': { 5: ['Jory Fenn, at your service.', 'Saltmere is proud of you.'] },
+    'Captain Hale': { 5: ['We hold the flank.', 'His Grace sends his best.'] },
+    // Brackenford folk away from home, and the rest of chapter one
+    'Farmer@brackenford': { 1: ['No webs in the barn. Bliss.', 'Fine weather for it.', 'Mind the cabbages.'] },
+    'Hobb@greyhold': { 1: ['Cart, horse, then me.', 'Is that the way out?', 'Mind the guard, he bites.'] },
+    'Garrick@thornwood': { 1: ['My knee, my poor knee.', 'Is it gone? The thing?', 'Never climbing again.'] },
+    'Tam@thornwood': { 1: ['I found its footprints!', "I'm not lost. I'm exploring.", "Don't tell Mam."] },
+    'Wenna@thornwood': { 1: ['Have you seen my Tam?', 'Eight, freckles, a stick.', 'Please. Find him.'] },
+    'Miller\'s Boy': { 1: ['Thank you. Again.', 'Dad says you are mad.', 'Can I see your sword?'] },
+    'Seed Farmer': { 1: ['Stop making me laugh.', 'Good seed this year.', "Wife's tonic. Works wonders."] },
+    'Trapped Acolyte': { 1: ['Thank you. Again.', 'I can still hear them.', 'Is it safe to go?'] },
+    'Ingrid@smithy': { 1: ['Luck for the road.', 'Mind the sparks.', 'Steel needs a steady hand.'] },
+    'Ingrid@ashfall': { 5: ['Mind the horseshoe.', 'I brought the anvil.', 'Brackenford stands with you.'] },
+    'Halda': { 1: ['Brackenford owes you.', 'See Tobias. He has a look.', 'Keep your heads, you four.'] },
+    'Vosk Bruiser': { 1: ['So you are leaving.', 'Brannoc says.', 'Move.'] },
+    'Tobias@temple': { 1: ['Go with the Lamp.', 'Saltmere, when it mends.', 'Light keeps.'] },
+    'Tobias@greyhold': { 1: ['Lamplighter be thanked!', 'Get me out of here.', 'Mind the guard.'] },
+    'Tobias@ashfall': { 5: ['Finish it. Then come home.', 'Tell me everything after.', 'Go with the Lamp.'] },
+    // the coast and the marsh
+    'Ama@saltmere': { 2: ['He always came home.', 'The gull still watches.', 'Fresh catch today.'] },
+    'Widow Ama': { 2: ['Jory is home.', 'He does not remember. Good.', 'Fresh catch!'] },
+    'Fisherman@saltmere': { 2: ['Low tide brings them up.', 'Mind the fen-dead.', 'Nets are full today.'] },
+    'Fisherman@abbey2': { 2: ['Is it really over?', 'Get us home. Please.', 'The water. The cold.'] },
+    'Harbourmaster Quill': { 2: ['A little brandy, you know.', 'Ledgers, ledgers.', 'Harbour dues are due.'] },
+    'Pip@saltmere': { 2: ['Especially crabs, Da says.', 'Not till I am forty.', 'Did you see the big crab?'] },
+    'Pip@seacave': { 2: ['Behind you!', 'It is waking up!', 'I want to go home.'] },
+    'Fisher@s_inn': { 2: ["Hollin's not been in.", 'Pie is not the same.', 'South-west Mirefen. Hollin.'] },
+    'Merchant@s_inn': { 2: ['I am owed a second verse!', 'Heroes of Brackenford!', 'Salt is up. Again.'] },
+    'Brannoc@s_inn': { 2: ['Still not your problem.', 'Still here.', 'Still drinking.'] },
+    'Vosk Hireling': { 2: ['Brannoc does the talking.', '...', 'Move along.'] },
+    'Ysolde': { 2: ['Sit, sit.', 'Let me read you something.', 'My psalter! Bless you.'] },
+    'Warden Hask': { 2: ['Stay back.', 'The tide decides.', 'Mind the sluice.'] },
+    'Veyra@abbey2': { 2: ['Choose, Maren.', 'The tide is coming.', 'Choose.'] },
+    'Gorm the Eel-man': { 2: ['Three good boats.', 'And a dog. Poor dog.', 'The Eel King. South pools.'] },
+    'Hollin': { 2: ['Are you real?', 'At the stilts all week.', 'My pie. My poor pie.'] },
+    'Mother Brine': { 2: ['Tea is on, dearies.', 'Mind the frogs.', 'Never follow fen-lights.'] },
+    'Pilgrim Ada': { 2: ['People! Real ones!', 'Which way is the Abbey?', 'Never follow a light.'] },
+    'Carter Lisbet': { 1: ['Three wagons, all lost.', 'I ran. Not proud of it.', 'Ghouls in the cinders.'] },
+    // the north
+    'Bryn@karrow': { 3: ['Do not argue.', 'Ready when you are.', 'The Cairn waits.'] },
+    'Bryn@ashfall': { 5: ['Five winters, cousin.', 'I keep the watch with you.', 'Stand fast.'] },
+    'Arn@icecaves': { 3: ['Quiet!', 'It sleeps right there.', 'If it wakes...'] },
+    'Arn@karrow': { 3: ['Again next winter, Runa.', 'The bear was this big.', 'My leg is mending.'] },
+    'Eydis': { 3: ['Arn is mending.', 'The bear grows nightly.', 'Big as a house. Truly.'] },
+    'Pedlar Ivar': { 3: ['Troll at the ford.', 'I went round. Two days.', 'Buying? Selling?'] },
+    'Signe': { 3: ['Old runes. No idea.', 'I read the new ones fine.', 'Grandmother will scold me.'] },
+    'Goblin@frostpass': { 3: ['Goat is family.', 'Not for sale.', 'Mind the goat.'] },
+    'Goblin@ashfall': { 5: ['Goat is ready.', 'Goat has been ready for days.', 'Goat is for luck.'] },
+    'Grukk@frostpass': { 3: ['Tunnel is open, big one.', 'Mind the goat.', 'Grukk remembers.'] },
+    'Grukk@ashfall': { 5: ['Grukk pays debts.', 'Whole warren came.', 'Goat is for luck.'] },
+    'Nagra@frostpass': { 3: ['My brother. My fool.', 'You. I remember you.', 'Go.'] },
+    'Nagra@ashfall': { 5: ['Grey robes owe a life.', 'I collect. With interest.', 'Fight well.'] },
+    'Warden Kell': { 3: ["Hallvard's girl.", 'Somebody had to come.', 'Mind the old steps.'] },
+    'Reaver': { 3: ['...', 'The cold...', 'Go.'] },
+    'Veyra@cairn2': { 3: ['Not yet, Maren.', 'Soon.', 'Not yet.'] },
+    'Frozen Sentry': { 3: ['I can feel my toes!', 'Ha! Toes!', 'The beacon. Mind it.'] },
+    'Boy@k_hall': { 3: ['Did he steal a crown?', 'Is the bear real?', 'Can I be a Warden?'] },
+    'Clansman': { 3: ['Threw him in the river!', 'Buy the Cairn! Ha!', 'More mead?'] },
+    'Shieldmaiden@k_hall': { 3: ['A voice like a rockslide.', 'We sing his songs still.', 'Shields up, sister.'] },
+    'Shieldmaiden@ashfall': { 5: ['Best of us, the oathbreaker.', 'Shields up.', 'For the Cairn.'] },
+    'Sigrid': { 3: ['The Hold is yours.', 'Even the singer.', 'Eat. Drink. Rest.'] },
+    'Thora': { 3: ['The lid had a thief.', 'Old words, old wards.', 'Mind the grey hand.'] },
+    'Clan Guard@k_cells': { 3: ['Not a word from him.', 'Eats like a wolf.', 'Mind the bars.'] },
+    'Prisoner@k_cells': { 3: ['You. The big one.', 'Saltmere, Abbey, here.', 'The sea gives nothing back.'] },
+    'Grandmother': { 3: ['Finch. You got fat.', 'Sit up straight.', 'Eat something.'] },
+    'Hallvard': { 3: ['Runa. You left the door.', 'Close the door.', 'The Cairn remembers.'] },
+    'Odric': { 3: ['You are Maren.', 'She wrote of you often.', 'Tell her I am sorry.'] },
+    // Highmoor
+    'City Guard@h_palace': { 4: ['His Grace is not to be tired.', 'Keep it short.', 'Mind the carpets.'] },
+    'Off-duty Guard': { 4: ['The Chancellor serves him.', 'Personally. Every day.', 'Off duty. Go away.'] },
+    'Brannoc@h_inn': { 4: ['Sit. Not working tonight.', 'Tavern-wreckers. Well.', 'Not your problem.'] },
+    'Merchant@highmoor': { 4: ['Clever man, Corr.', 'Lamp-oil for the valley.', 'Buy low, sell to Corr.'] },
+    'Lord Ashby': { 4: ['Mind my hat.', 'The singer. Hmph.', 'Satisfaction, sir!'] },
+    'Lysa': { 4: ['Grey-oil sickness.', 'Bad wicks. Every day.', 'Breathe clean air.'] },
+    'Duke Aldric': { 4: ['Highmoor rides with you.', 'Find him.', 'Twenty years. Twenty.'] },
+    'Ilvane Corr@h_palace': { 4: ['Ask me for anything.', 'Highmoor is grateful.', 'I keep the accounts.'] },
+    'Ilvane Corr@hollow2': { 5: ['Patience, heroes.', 'Patience.', 'All in good time.'] },
+    'Noble@h_palace': { 4: ['Do the shards talk?', 'How thrilling.', 'A dead king! Ooh.'] },
+    'Brother Fennick': { 4: ['Mind the shades.', 'Mostly harmless.', 'Mostly.'] },
+    'High Warden Oriel@h_cathedral': { 4: ['Bring them all home.', 'Go to the Hollow Barrow.', 'The Lamp keeps you.'] },
+    'High Warden Oriel@ashfall': { 5: ['Go home. All of you.', 'It is over, Maren.', 'Rest now.'] },
+    'Warden@ashfall': { 5: ['The prisoner speaks to Maren.', 'Nobody else.', 'Stand back.'] },
+    'Orrin': { 4: ['I only kept the books.', 'Only ever the books.', 'Numbers do not lie.'] },
+    'Widow@h_counting': { 4: ['Just the interest.', 'Eleven years of interest.', 'Is it paid yet?'] },
+    'Wren@h_counting': { 4: ['I owe nobody. Strange.', 'I like it.', 'Free as a bird.'] },
+    'Wren@ashfall': { 5: ['Family discount, Dask.', 'Someone keeps the books.', 'Do not tell anyone.'] },
+    'Pim the Rat-catcher': { 4: ['Mind Bartholomew!', 'Brave and very small.', 'Rats. Always rats.'] },
+    'Prisoner@greyhold': { 4: ['The lever by the hall door.', 'If you get past HIM.', 'Wardens, all of us.'] },
+    // the end of the road
+    'Sergeant Mott': { 5: ['Tell Oriel we are sorry.', 'Ashfall. All of us.', 'We should have known.'] },
+    'Scout': { 5: ['Home. We are going home.', 'Is it really over?', 'Home.'] },
+    'Nubbin': { 1: ['Nubbin is retired now.', 'Nubbin will dig potatoes.', 'Potatoes do not bite.'] },
+    'Sleepless Archer': { 5: ['It pulls at me.', 'I will not sleep tonight.', 'Mind the dark.'] },
+    'Old Warden Bren': { 5: ['You carry lamps. Good.', 'Three hundred years.', 'The arms are yours.'] },
+    'Veyra@ashroad': { 5: ['I know the last door.', 'I walked it once. Wrong side.', 'Follow me.'] },
+    'Veyra@hollow3': { 5: ['I am here, Maren.', 'Here.', 'Together, this time.'] },
+    'The Old Herald': { 5: ['New words!', 'Three hundred years.', 'Take the lamp.'] },
+    'Ennet': { 5: ['Sun for a hundred years.', 'Go home, all of you.', 'Warm. At last.'] }
+  };
+})();
+
 /* ===== data/ch9_world/h_banter.js ===== */
 /* Party banter: the four talking among themselves while you explore. Each entry plays once, the first time you
    enter its map (with its condition met), as lines low on the screen that do not stop play (UI.bark). */
@@ -24393,7 +24667,7 @@ window.addEventListener('load', function () {
       ['Journal and map',
         'The journal groups open quests by region. A dot marks a new step; ◆ marks the story. Each quest ticks off the steps done and shows what is next. Completed quests, the chronicles, Biographies (who you have met, growing as the story does), the bestiary, Recent conversations and The last fight are there too.\n\nMap: Area is this place (+ Maren can pray, ♪ Finch can play); Region is the whole land, clouded where you have not been.'],
       ['Options',
-        '· Difficulty: Easy foes are weaker, Hard ones stronger.\n· Battle board: diamond or flat ({bview} switches mid-fight; {rot_l} and {rot_r} turn the diamond).\n· Enemy health: bars on hover or aim, or always.\n· Battle figures (heroic or classic), DM from behind, board framing, town life.\n· Music and sound: left and right.\n· Battle zoom (phones zoom in), battle and text speed, chatter, always run, interact prompt.']
+        '· Difficulty: Easy foes are weaker, Hard ones stronger.\n· Battle board: diamond or flat ({bview} switches mid-fight; {rot_l} and {rot_r} turn the diamond).\n· Enemy health: bars on hover or aim, or always.\n· Also: battle figures, DM from behind, board framing, town life, day and night, ground detail.\n· Music and sound: left and right.\n· Battle zoom (phones zoom in), battle and text speed, chatter, always run, interact prompt.']
     ]]
   ];
 })();
