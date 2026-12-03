@@ -336,6 +336,29 @@ const Puzzle = G.puzzle = { bumpT: 0, song: {} };
     if (who === 'dask') return Puzzle.pebble();
     return false;
   };
+  // For the touch ability button: what a leader's ability would do here, without doing it: { label, need } or null.
+  // Mirrors Puzzle.ability. `need` is who has to lead (the button can switch to them first).
+  Puzzle.abilityHere = function (who, th) {
+    if (th && th.def.pz && ['plate', 'gap'].indexOf(th.def.pz) < 0 && !(th.def.pz === 'trap' && (!Puzzle.spotted(th) || G.flag('pzd.' + th.key))) && !(th.def.pz === 'secret' && !Puzzle.spotted(th))) {
+      const d = th.def, k = d.pz;
+      if (k === 'lever') return d.who ? { label: 'Haul', need: d.who } : null;       // (anyone can pull the others, with A)
+      if (k === 'mirror') return d.who ? { label: 'Turn', need: d.who } : null;
+      if (k === 'sentry') return d.lull ? { label: 'Sing', need: 'finch' } : null;
+      if (k === 'lamp') return Puzzle.lit(th) ? null : { label: 'Light', need: d.who || 'maren' };
+      const need = d.who || NEED[k], label = { block: 'Shove', trap: 'Disarm', secret: 'Open', chime: 'Strike', beast: 'Sing' }[k];
+      return need && need !== 'none' && label ? { label, need } : null;
+    }
+    // Dask's pebble: a light plate he can see, in line within five squares, with nothing in the way
+    const p = Field.p, v = DV[p.dir];
+    for (let i = 1; i <= 5; i++) {
+      const x = p.x + v[0] * i, y = p.y + v[1] * i, t = Field.tile(x, y); if (!t) break;
+      const plate = at(x, y, 'plate');
+      if (plate && Puzzle.spotted(plate)) return plate.def.light && !G.flag('pzp.' + plate.key) ? { label: 'Flick', need: 'dask' } : null;
+      const solid = Field.thingsAt(x, y).some(o => Field.isSolid(o) && !pz(o, 'gap')), ts = G.D.tiles[t];
+      if (solid || (ts.solid && !/water|pit|chasm|shallows|void/.test(t) && !at(x, y, 'gap'))) break;
+    }
+    return null;
+  };
   // A (talk/look) on a puzzle piece: what it is, and who could deal with it.
   const LOOK = {
     block: 'Heavy. It would take Runa to shift it.', lamp: 'An old Warden lamp, cold. Maren could light it.',

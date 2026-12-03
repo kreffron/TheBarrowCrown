@@ -68,6 +68,28 @@ const up0 = Field.update; Field.update = function () { const r = up0.apply(this,
   if (G.S && Field.map && Field.p && Field.p.moving && !(G.S.deeds && G.S.deeds.night) && !Field.map.indoor && !Field.map.def.dark && G.isNight && G.isNight()) G.deed('night'); return r; };
 const ban0 = Field.banner; Field.banner = function () { const r = ban0.apply(this, arguments); if (r && Object.keys(G.S.flags).filter(k => k.indexOf('named.') === 0).length >= 20) G.deed('wander'); return r; };
 
+// ================= the Angler's Log =================
+// Every kind of fish (and the boot): how many, where the first came from, the biggest. G.S.anglerLog[id] = { n, map, best }.
+function logCatch(id) {
+  const L = G.S.anglerLog = G.S.anglerLog || {}, r = (D().fishSize || {})[id];
+  const f = Math.min(1, (Math.random() + Math.random()) / 2 * 0.85 + (Math.random() < 0.1 ? 0.3 : 0)), inches = r ? Math.round(r[0] + (r[1] - r[0]) * f) : 0;   // mostly middling, now and then a big one
+  const e = L[id] = L[id] || { n: 0, map: Field.map ? Field.map.id : '', best: 0 };
+  e.n++; if (inches > e.best) e.best = inches;
+  return inches;
+}
+Menu.anglerPage = function () {
+  const L = G.S.anglerLog || {}, C = D().catches || {}, R = D().fishRegion || {}, seen = new Set(), rows = [];
+  for (const [reg, list] of Object.entries(C)) for (const [id] of list) { if (seen.has(id)) continue; seen.add(id); rows.push([id, reg]); }
+  rows.sort((a, b) => (a[0] === 'boot') - (b[0] === 'boot'));
+  const kinds = rows.filter(([id]) => id !== 'boot'), got = kinds.filter(([id]) => L[id]).length;
+  const place = id => (G.D.maps[id] && G.D.maps[id].name) || id;
+  const missing = {}; for (const [id, reg] of kinds) if (!L[id]) missing[reg] = (missing[reg] || 0) + 1;
+  const still = Object.entries(missing).map(([reg, n]) => n + ' ' + (R[reg] || reg)).join(' · ');
+  return '<div class="sumhead">The Angler\'s Log</div><div class="dim">' + (G.S.fished || 0) + ' landed in all · ' + got + ' of ' + kinds.length + ' kinds.</div><div class="chron">' +
+    rows.filter(([id]) => L[id]).map(([id]) => { const e = L[id], it = D().items[id] || { name: id };
+      return '<div>' + (id === 'boot' ? '✗' : '✦') + ' <b>' + UI.esc(it.name) + '</b> × ' + e.n + (e.best ? ' · biggest ' + e.best + ' in.' : '') + '<br><span class="dim">first caught at ' + UI.esc(place(e.map)) + '</span></div>'; }).join('') +
+    (still ? '<div class="dim">Not yet caught: ' + UI.esc(still) + '.</div>' : '<div class="dim">Every kind there is. The DM tips his hat.</div>') + '</div>';
+};
 // ================= fishing spots =================
 // One spot on each sizable stretch of water (a lake, a river, the sea front) where fishing is allowed: a rod propped
 // in a forked stick on the bank, facing the water. They are found when the map loads: for each body of water of at
@@ -230,7 +252,9 @@ async function fish(f, pole) {
   } finally { done(); if (F.pole) F.pole.def.gfx = 'fishpole_' + F.pole.dir; F.on = false; F.pole = null; }
   cv.style.display = 'none';
   const it = D().items[result];
-  if (it) { G.give(result); G.S.fished = (G.S.fished || 0) + 1; G.audio.sfx(result === 'goldcarp' ? 'good' : result === 'boot' ? 'bad' : 'item'); say((result === 'boot' ? 'You haul up… ' : 'Caught: ') + it.name + '!');
+  if (it) { G.give(result); G.S.fished = (G.S.fished || 0) + 1; G.audio.sfx(result === 'goldcarp' ? 'good' : result === 'boot' ? 'bad' : 'item');
+    const inches = logCatch(result), best = inches && G.S.anglerLog[result].best === inches && G.S.anglerLog[result].n > 1;
+    say((result === 'boot' ? 'You haul up… ' : 'Caught: ') + it.name + (inches ? ', ' + inches + ' inches' : '') + '!' + (best ? '  Your biggest yet.' : ''));
     G.deed(result === 'boot' ? 'boot' : 'firstcatch'); if (result === 'goldcarp') G.deed('goldcarp'); if (G.S.fished >= 10) G.deed('angler'); }
   else say({ quit: 'You reel in the line.', early: 'Too soon. The fish spooks.', late: 'Too slow. It got away.', lost: 'The line goes slack. It got away.' }[result] || '');
   await rw(it ? 1500 : 1100); box.remove();

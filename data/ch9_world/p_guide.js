@@ -19,7 +19,7 @@
       ['Enemies on the map',
         'Enemies you can see have a red ring at their feet.\n\n· Story foes face one way: step in front of one and it comes for you.\n· Roaming bands wander and give chase. Beaten, they stay gone until you rest.\n· Reach one from behind: you move first. Caught from behind: they do.\n\nOutdoors, random fights start only in cover (tall grass, reeds, drifts, cinders).'],
       ['Running and travel',
-        'Hold {run} to run, about twice as fast. Options > Always run makes running the default (then holding {run} walks).\n\nMap > Travel takes you to any town you have already found, from a town or the open road (not from underground).']
+        'Hold {run} to run, about twice as fast. Options > Always run makes it the default (on a keyboard, holding the run key then walks).\n\nMap > Travel takes you to any town you have already found, from a town or the open road (not from underground).']
     ]],
     ['Combat', [
       ['Turns and moving',

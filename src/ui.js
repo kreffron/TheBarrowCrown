@@ -139,6 +139,7 @@ UI.logLine = function (who, text, kind) {
   if (log.length > 80) log.splice(0, log.length - 80);
 };
 UI.say = async function (who, text, keep) {
+  text = G.keyFix(text);
   // narration is the Dungeon Master talking, with his portrait; asides in brackets ('(Tip) ...') stay plain
   if (!who && text && G.opts.dmNarrator !== false && !/^\s*\(/.test(String(text))) who = 'The Dungeon Master';
   UI.logLine(who, text);
@@ -177,6 +178,7 @@ UI.nextBark = function () {
 };
 UI.toast = function (text) {
   if (G.fast) return;
+  text = G.keyFix(text);
   const t = UI.el('div', 'toast', UI.esc(text));
   UI.toasts.appendChild(t);
   setTimeout(() => t.classList.add('out'), 2300);

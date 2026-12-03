@@ -10,22 +10,22 @@
   function smash(ch, map, x, y, gfx, text, after) {
     const f = 'lead.' + map + '.runa';
     D.placeNear(map, null, x, y, { tag: 'lead_runa' + ch, type: 'obj', gfx, unless: f, script: [['note', text], ['note', HINT.runa]],
-      abil: { who: 'runa', script: [['say', 'Runa', 'Stand back.'], ['sfx', 'hit'], ['shake', 300], ['note', after], ['set', f], ['gold', 50 * ch], ['give', POT[ch], 2], ['xp', 25 * ch], ['remove']] } });
+      abil: { who: 'runa', label: 'Smash', script: [['say', 'Runa', 'Stand back.'], ['sfx', 'hit'], ['shake', 300], ['note', after], ['set', f], ['gold', 50 * ch], ['give', POT[ch], 2], ['xp', 25 * ch], ['remove']] } });
   }
   function pick(ch, map, x, y, text, loot) {
     const f = 'lead.' + map + '.dask';
     D.placeNear(map, null, x, y, { tag: 'lead_dask' + ch, type: 'obj', gfx: 'chest', gfxIf: [f, 'chestOpen'], script: [['if', f, [['note', 'Empty now. Dask took everything, including the dust.']], [['note', text], ['note', HINT.dask]]]],
-      abil: { who: 'dask', script: [['if', f, [['say', 'Dask', 'Already done. I do not do encores.']], [['say', 'Dask', 'Two pins, a twist, and a little patience...'], ['sfx', 'door'], ['note', 'Click.'], ['set', f], ['gold', 70 * ch], ['give', loot], ['give', POT[ch], 1], ['xp', 25 * ch]]]] } });
+      abil: { who: 'dask', label: 'Pick lock', script: [['if', f, [['say', 'Dask', 'Already done. I do not do encores.']], [['say', 'Dask', 'Two pins, a twist, and a little patience...'], ['sfx', 'door'], ['note', 'Click.'], ['set', f], ['gold', 70 * ch], ['give', loot], ['give', POT[ch], 1], ['xp', 25 * ch]]]] } });
   }
   function lamp(ch, map, x, y, text, after) {
     const f = 'lead.' + map + '.maren';
     D.placeNear(map, null, x, y, { tag: 'lead_maren' + ch, type: 'obj', gfx: 'lampDead', gfxIf: [f, 'lamp'], script: [['if', f, [['note', 'The old lamp burns, small and steady.']], [['note', text], ['note', HINT.maren]]]],
-      abil: { who: 'maren', script: [['if', f, [['say', 'Maren', 'It is lit. It will stay lit.']], [['say', 'Maren', 'Lamplighter, here is one of yours.'], ['sfx', 'heal'], ['note', after], ['set', f], ['heal', 'all'], ['xp', 40 * ch], ['gold', 30 * ch]]]] } });
+      abil: { who: 'maren', label: 'Light', script: [['if', f, [['say', 'Maren', 'It is lit. It will stay lit.']], [['say', 'Maren', 'Lamplighter, here is one of yours.'], ['sfx', 'heal'], ['note', after], ['set', f], ['heal', 'all'], ['xp', 40 * ch], ['gold', 30 * ch]]]] } });
   }
   function charm(ch, map, x, y, sprite, who, plea, song, thanks, loot) {
     const f = 'lead.' + map + '.finch';
     D.placeNear(map, null, x, y, { tag: 'lead_finch' + ch, type: 'npc', sprite, dir: 'down', script: [['if', f, [['say', who, thanks]], [['say', who, plea], ['note', HINT.finch]]]],
-      abil: { who: 'finch', script: [['if', f, [['say', who, thanks]], [['say', 'Finch', song], ['sfx', 'good'], ['note', 'Finch plays. Bit by bit, the frown comes undone.'], ['say', who, thanks], ['set', f], ['give', loot], ['gold', 40 * ch], ['xp', 25 * ch]]]] } });
+      abil: { who: 'finch', label: 'Play', script: [['if', f, [['say', who, thanks]], [['say', 'Finch', song], ['sfx', 'good'], ['note', 'Finch plays. Bit by bit, the frown comes undone.'], ['say', who, thanks], ['set', f], ['give', loot], ['gold', 40 * ch], ['xp', 25 * ch]]]] } });
   }
   Object.assign(D.speakers, { 'Old Mags': '#d8c0a8', 'Sulky Sailor': '#a8c0d8', 'Elder Gudrun': '#d8d0e8', 'Heckler': '#e8c8a0', 'Young Recruit': '#c8d0a8' });
   Object.assign(D.sprites, {

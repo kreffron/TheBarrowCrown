@@ -297,9 +297,15 @@ G.loadOpts = () => {
 };
 // '{a}', '{b}', '{menu}' and so on in a message become the key bound to that action ('Press {a}' -> 'Press E').
 // The name of the button for an action, as the player sees it: on a touch screen the on-screen A and B buttons stand
-// for confirm and back, so those read 'A' and 'B'; otherwise (and for every other action) the first key bound to it.
+// for confirm and back, so those read 'A' and 'B', and switching, the ability and running say what to do instead (tap a
+// face; the ability button; hold a direction); otherwise the first key bound to the action.
 G.isTouch = () => !!(document.body && document.body.classList.contains('touch'));
-G.btn = id => { if ((id === 'a' || id === 'b') && G.isTouch()) return id.toUpperCase(); const k = (G.bindings()[id] || [])[0]; return k ? G.keyName(k) : ''; };
+G.btn = id => { if (G.isTouch()) { const t = { a: 'A', b: 'B', switch: 'tap a face', ability: 'the ability button', run: 'a direction' }[id]; if (t) return t; } const k = (G.bindings()[id] || [])[0]; return k ? G.keyName(k) : ''; };
+// Hints written with the default keys in them ('(C to switch)', 'press F') read the player's own keys, or on a
+// touch screen what to tap instead. Applied to everything said and toasted.
+G.keyFix = s => typeof s !== 'string' || !/C to switch|press F\b/.test(s) ? s : s
+  .replace(/\(C to switch\)/g, () => G.isTouch() ? '(tap a face to switch)' : '(' + G.btn('switch') + ' to switch)')
+  .replace(/\bpress F\b/g, () => G.isTouch() ? 'use the ability button' : 'press ' + G.btn('ability'));
 G.keyText = s => String(s).replace(/\{([a-z_]+)\}/g, (m, id) => G.btn(id) || m);
 G.saveOpts = () => { try { localStorage.setItem('barrowcrown.opts', JSON.stringify(G.opts)); } catch (e) { /* ignore */ } };
 
@@ -384,7 +390,7 @@ G.down = function (b, repeat) {
   if (repeat) { if (G.modals.length && (b === 'up' || b === 'down' || b === 'left' || b === 'right')) G.press(b); return; }
   if (G.held[b]) return;
   G.held[b] = true;
-  if (b === 'up' || b === 'down' || b === 'left' || b === 'right') { G.dirOrder = G.dirOrder.filter(d => d !== b); G.dirOrder.push(b); G.tapDir = b; }   // tapDir: a press too quick to be seen held still turns (or steps)   // only real directions (holding C or F used to crash the field)
+  if (b === 'up' || b === 'down' || b === 'left' || b === 'right') { if (!G.dirOrder.length) G.dirSince = performance.now(); G.dirOrder = G.dirOrder.filter(d => d !== b); G.dirOrder.push(b); G.tapDir = b; }   // dirSince: when the pad was first pressed (touch running)   // tapDir: a press too quick to be seen held still turns (or steps)   // only real directions (holding C or F used to crash the field)
   G.press(b);
 };
 // A menu hotkey works from the field; pressed again while its menu is open, it backs out.
@@ -394,7 +400,7 @@ G.hotkey = function (h) {
   if (G.modals.length) { if (G.menu && G.menu.hot === h) G.press('b'); return; }
   if (G.scene === 'field' && G.scenePress && !G.busy && !Field.p.moving && !G.cine) Field.exec(() => G.menu.openHot(h));
 };
-G.up = function (b) { G.held[b] = false; G.dirOrder = G.dirOrder.filter(d => d !== b); };
+G.up = function (b) { G.held[b] = false; G.dirOrder = G.dirOrder.filter(d => d !== b); if (!G.dirOrder.length) G.dirSince = 0; };
 G.initInput = function () {
   G.buildKeymap();
   window.addEventListener('keydown', e => {
@@ -405,7 +411,7 @@ G.initInput = function () {
     e.preventDefault(); G.down(b, e.repeat);
   });
   window.addEventListener('keyup', e => { const k = G.normKey(e.key); for (const b of [G.KEYMAP[k], G.BKEYMAP[k]]) if (b) G.up(b); });
-  window.addEventListener('blur', () => { G.held = {}; G.dirOrder = []; });
+  window.addEventListener('blur', () => { G.held = {}; G.dirOrder = []; G.dirSince = 0; });
   // touch pad
   document.querySelectorAll('[data-btn]').forEach(el => {
     const b = el.getAttribute('data-btn');

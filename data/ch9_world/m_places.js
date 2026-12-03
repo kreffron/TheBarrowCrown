@@ -37,10 +37,10 @@
   const HINT_M = 'A holy place. Maren could pray here. Put her in front and use her ability.', HINT_F = 'Finch could play here. Put him in front and use his ability.';
   for (const id in D.prayers) {
     const p = D.prayers[id];
-    D.placeNear(p.map, null, p.at[0], p.at[1], { type: 'obj', gfx: p.gfx, name: p.name, script: [['note', p.look], ['note', HINT_M]], abil: { who: 'maren', script: [['pray', id]] } });
+    D.placeNear(p.map, null, p.at[0], p.at[1], { type: 'obj', gfx: p.gfx, name: p.name, script: [['note', p.look], ['note', HINT_M]], abil: { who: 'maren', label: 'Pray', script: [['pray', id]] } });
   }
   for (const id in D.venues) {
     const v = D.venues[id];
-    D.placeNear(v.map, null, v.at[0], v.at[1], { type: 'obj', gfx: v.gfx, name: v.name, script: [['note', v.look], ['note', HINT_F]], abil: { who: 'finch', script: [['busk', id]] } });
+    D.placeNear(v.map, null, v.at[0], v.at[1], { type: 'obj', gfx: v.gfx, name: v.name, script: [['note', v.look], ['note', HINT_F]], abil: { who: 'finch', label: 'Perform', script: [['busk', id]] } });
   }
 })();

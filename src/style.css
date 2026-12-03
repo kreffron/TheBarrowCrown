@@ -121,6 +121,10 @@ body.touch #pad { display: flex; width: 100%; max-width: 560px; justify-content:
 .pb.on { background: #3a4380; }
 .abtn { display: flex; gap: 14px; }
 .abtn .pb { width: 60px; height: 60px; border-radius: 50%; }
+.abtn .pb.abil { flex-direction: column; background: #3a2a14; border-color: #c8a050; color: #ffe8b0; font: bold 11px sans-serif; line-height: 1.1; text-align: center; padding: 0 4px; }
+.abtn .pb.abil small { font: 9px sans-serif; color: #e8d0a0; } .abtn .pb.abil.on { background: #5a4220; }
+.abtn .pb.abil.hide { visibility: hidden; }   /* (kept in place, so A and B never move) */
+body.touch.side .abtn .pb.abil { order: 3; }
 /* sideways phone: the pad lies over the whole screen, d-pad at the left edge and the buttons at the right */
 body.touch.side #pad { position: fixed; inset: 0; height: auto; max-width: none; padding: 0 14px 22px; align-items: flex-end; pointer-events: none; }
 body.touch.side #pad > * { pointer-events: auto; }

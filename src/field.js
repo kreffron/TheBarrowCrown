@@ -8,7 +8,13 @@ const DV = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 const OPP = { up: 'down', down: 'up', left: 'right', right: 'left' };
 Field.MOVE_MS = 150;
 // Running: hold the Run key (Shift), or turn on Always run in Options (then holding Run walks). Twice as quick, near enough.
-Field.running = () => !!G.opts.alwaysRun !== !!G.held.run;
+// Running: hold the run key (or the reverse, with Options > Always run). On a touch screen, which has no run key,
+// keeping a direction held for a moment breaks into a run (TOUCH_RUN_MS), and letting go walks again.
+Field.TOUCH_RUN_MS = 650;
+Field.running = () => {
+  if (G.isTouch()) return !!G.opts.alwaysRun || !!G.held.run || !!(G.dirSince && performance.now() - G.dirSince > Field.TOUCH_RUN_MS);
+  return !!G.opts.alwaysRun !== !!G.held.run;
+};
 Field.moveMs = () => Field.running() ? Field.MOVE_MS * 0.55 : Field.MOVE_MS;
 
 Field.load = function (id) {
@@ -140,7 +146,12 @@ Field.press = function (b) {
   if (b === 'a') Field.interact();
   else if (b === 'b' && !Field.p.moving) Field.exec(() => Menu.open());
   else if (b === 'switch' && !Field.p.moving) Field.switchLeader();
-  else if (b === 'ability' && !Field.p.moving) Field.exec(() => Field.ability());
+  else if (b === 'ability' && !Field.p.moving) {
+    // from the touch button: if someone else has to lead for this, hand them the lead first
+    const h = G.isTouch() && Field.abilityHere();
+    if (h && h.need && h.need !== Field.leader() && G.S.party.some(m => m.id === h.need)) Field.switchLeader(h.need);
+    Field.exec(() => Field.ability());
+  }
 };
 // What the interact key would use right now: the thing in front of the leader (or across a counter), or null.
 Field.target = function () {
@@ -622,11 +633,44 @@ Field.ability = async function () {
   if (th && th.def.type === 'chest' && th.def.lock && who === 'dask' && !G.flag('u.' + th.key) && !G.flag('o.' + th.key)) {
     G.setFlag('u.' + th.key); G.audio.sfx('door'); await UI.say('Dask', 'There. Clean as a whistle.'); await Field.openChest(th); return;
   }
-  if (who === 'finch' && th && th.def.ambient && !th.def.say) { await UI.say('Finch', 'A song for you, little one.'); await UI.say(null, 'The animal listens, head on one side, then wanders off looking pleased.'); return; }
+  if (who === 'finch' && th && Field.isCritter(th)) { await UI.say('Finch', 'A song for you, little one.'); await UI.say(null, 'The animal listens, head on one side, then wanders off looking pleased.'); return; }
   if (who === 'maren') { await UI.say('Maren', G.pick(['Not here. The Lamplighter listens best at a shrine, an altar, an old lamp.', 'This is no place to pray. Find me a shrine.'])); return; }
   if (who === 'finch' && (G.D.towns || {})[Field.map.id]) { await UI.say('Finch', 'Nobody here will stand still for a song. A square, a common room, a dock: that is where you play.'); return; }
   await UI.say(name, G.pick(Field.LEAD[who].none));
 };
+// An animal wandering about (a hen, a dog, a goat...): ambient, with no lines, and no person's sprite (a passing farmer is not one).
+Field.isCritter = th => !!(th && th.def.ambient && !th.def.say && !th.def.script && !G.D.sprites[th.def.sprite]);
+// What the leader's ability would do right now, for the touch ability button: { label, need } or null (need: who has
+// to lead for it). Covers puzzle pieces, the leader-only things in the world (praying, playing, smashing, picking a
+// lock, lighting a lamp, lending a hand), locked chests, and Finch singing to an animal. Things already done show none.
+Field.abilityHere = function () {
+  if (!Field.map) return null;
+  const who = Field.leader(), th = Field.faced();
+  if (Field.map.hasPz && Puzzle.abilityHere) { const r = Puzzle.abilityHere(who, th); if (r) return r; }
+  if (!th) return null;
+  const a = th.def.abil;
+  if (a) {
+    const c0 = (a.script || [])[0] || [];
+    if ((c0[0] === 'pray' || c0[0] === 'busk') && G.flag(c0[0] + '.' + c0[1])) return null;      // used until the next rest
+    if (c0[0] === 'if' && typeof c0[1] === 'string' && G.cond(c0[1])) return null;                  // already done
+    return { label: a.label || { runa: 'Heave', dask: 'Pick', maren: 'Bless', finch: 'Play' }[a.who] || 'Use', need: a.who };
+  }
+  if (th.def.type === 'chest' && th.def.lock && !G.flag('u.' + th.key) && !G.flag('o.' + th.key)) return { label: 'Pick lock', need: 'dask' };
+  if (Field.isCritter(th)) return { label: 'Sing', need: 'finch' };
+  return null;
+};
+// The touch ability button (a third round button by A and B, phones only): shown only when the ability can do
+// something here, named for it; if someone else has to lead, it says who, and tapping it hands the lead to them first.
+Field.abilBtn = function () {
+  const el = Field.abEl || (Field.abEl = document.querySelector('#pad .abil')); if (!el || !G.isTouch()) return;
+  const h = G.scene === 'field' && !G.busy && !G.modals.length && !G.cine && Field.map && !(Field.fishState && Field.fishState.on) ? Field.abilityHere() : null;
+  const ok = h && (h.need === Field.leader() || G.S.party.some(m => m.id === h.need));
+  const key = ok ? h.label + '|' + (h.need === Field.leader() ? '' : h.need) : '';
+  if (el.dataset.k === key) return; el.dataset.k = key;
+  el.classList.toggle('hide', !ok);
+  el.innerHTML = ok ? '<b>' + UI.esc(h.label) + '</b>' + (h.need === Field.leader() ? '' : '<small>' + UI.esc(Field.nameOf(h.need)) + '</small>') : '';
+};
+setInterval(() => { try { Field.abilBtn(); } catch (e) { /* the button is a convenience: never let it get in the way */ } }, 150);
 // A thing waiting for one particular leader glints in that leader's colour while they are in front.
 Field.drawAbilMark = function (c, th, x, y) {
   const a = th.def.abil; if (!a || a.who !== Field.leader()) return;
@@ -658,7 +702,7 @@ Field.hud = function (force, sx, sy) {
   el.dataset.k = key;
   const lead = Field.leader(), L = Field.LEAD[lead] || {};
   el.innerHTML = G.S.party.map(m => '<span class="lchip' + (m.id === lead ? ' on' : '') + '" data-id="' + m.id + '" title="' + UI.esc(Field.nameOf(m.id)) + '"><img src="' + (B.faceURL ? B.faceURL(m.id, 0, null, true) : '') + '"></span>').join('') +
-    '<span class="lname"><b>' + UI.esc(Field.nameOf(lead)) + '</b> · ' + UI.esc(L.name || '') + ' <em>' + Menu.keyHint('ability') + '</em><br><small>' + Menu.keyHint('switch') + ' to switch</small></span>';
+    '<span class="lname"><b>' + UI.esc(Field.nameOf(lead)) + '</b> · ' + UI.esc(L.name || '') + (G.isTouch() ? '' : ' <em>' + Menu.keyHint('ability') + '</em>') + '<br><small>' + (G.isTouch() ? 'tap a face to switch' : Menu.keyHint('switch') + ' to switch') + '</small></span>';
 };
 
 /* ---------- walking rounds: outdoor folk loop through 3-5 spots near home and stop a while at each ---------- */

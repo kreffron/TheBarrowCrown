@@ -255,7 +255,7 @@ explored so far, fading out at their edge: ground washes and stipple (grass tuft
 double shore and wave strokes, woods as one scalloped mass with pines and leafy trees drawn in, roads with inked
 edges and a dashed middle, buildings and walls hatched with a shadow, fences. Exits off the edge are red arrows named
 once visited ("the unknown" before); doors within are small marks; prayer places, venues and fishing rods have small
-marks of their own. The party stands where it is as tiny miniatures (the battle pieces). A title box gives the
+marks of their own, and each table in an inn that plays Bones has a little die. The party stands where it is as tiny miniatures (the battle pieces). A title box gives the
 place, its region and how much of it has been walked; a compass rose takes the emptiest corner. The drawing is cached
 until more of the place is seen. Region: every place found, laid out by the direction of the exits
 between them, with dashed stubs for roads that lead somewhere new. Exploration is kept per map in G.S.seen as
@@ -659,7 +659,13 @@ Sometimes / Off. Nothing shows in fast mode.
   plain scenery. It points at what is in front of you only. `Field.target`, `Field.hasUse`, `Field.drawPrompt`;
   Options > Interact prompts turns it off.
 - **Running**: hold Shift (the rebindable Run action) to move about twice as fast; Options > Always run makes running
-  the default (then holding Run walks), for touch players. Cutscene moves keep their pace. `Field.moveMs`.
+  the default (then holding Run walks). On a touch screen, keeping a direction held for a moment (`Field.TOUCH_RUN_MS`,
+  650 ms) breaks into a run until you let go; Always run there just runs. Cutscene moves keep their pace. `Field.moveMs`.
+- **The ability button** (touch screens): a third round button by A and B, shown only when the leader's ability can do
+  something in front of them (`Field.abilityHere`, `Puzzle.abilityHere`) and named for it: Pray, Perform, Light,
+  Smash, Pick lock, Lift, Shove, Disarm, Strike, Sing, Flick... (`abil.label` on leader-only things). If someone else
+  has to lead, it names them too, and tapping it hands them the lead first. Hints written with the default keys
+  ('(C to switch)', 'press F') read the player's own keys, or what to tap on a phone (`G.keyFix`, `G.btn`).
 - **Gear comparisons**: the Gear menu's Equip list marks upgrades ▲ and downgrades ▼ and shows, in green and red,
   every stat that changes against what the hero wears now (damage dice and item powers included). Shops show the same
   for every hero who can use the item, and after you buy gear offer to put it on, best upgrade first.
@@ -1082,7 +1088,11 @@ same order).
   are found when the map loads (`fishSpots`): the bank square nearest the water's middle that can be walked up to,
   off the road and clear of doors and folk where it can be, and never one that would cut off ground; the same square
   every time. `G.D.fishSpots[mapId] = [[x, y]]` pins one by hand. Face the rod and press the interact key; a prompt
-  shows. You take the rod off its stand while you fish. The area map marks each spot with a little rod. Wait for the float to go under (too soon spooks the fish), strike within 0.9 s, then press on the green
+  shows. You take the rod off its stand while you fish. The area map marks each spot with a little rod.
+- **The Angler's Log** (Journal, once something is caught; `Menu.anglerPage`): each kind of fish in `G.D.catches`, and
+  the boot: how many, where the first was caught, the biggest (sizes in inches from `G.D.fishSize`, mostly middling,
+  now and then a big one; told as you land it, with "Your biggest yet."). Kinds not yet caught show as ??? with the
+  waters they live in (`G.D.fishRegion`). `G.S.anglerLog[id] = { n, map, best }`. Wait for the float to go under (too soon spooks the fish), strike within 0.9 s, then press on the green
   three times before missing three (zone width and speed by how hard the fish fights). Catches by water
   (`G.D.catches`): perch, trout, eel, carp, mackerel, flounder, char, the rare Golden Carp, and the odd old boot. They
   are loot: sell them, or cook them.

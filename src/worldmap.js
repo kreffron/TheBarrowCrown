@@ -141,6 +141,18 @@
       c.fillStyle = PAPER; c.strokeStyle = sc[0] === 'pray' ? '#8a6a10' : '#8a2a4a'; c.lineWidth = 1; c.beginPath(); c.arc(px, py, 4.5, 0, 7); c.fill(); c.stroke();
       c.fillStyle = c.strokeStyle; c.font = 'bold 8px Georgia, serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(sc[0] === 'pray' ? '+' : '♪', px, py + 0.5); c.globalAlpha = 1;
     }
+    // a game of Bones to be had: a little die on each table (each group of table squares) in an inn that plays
+    if ((G.D.bonesDefault || {})[m.id] && !(G.tutorial && G.tutorial())) {
+      const done = new Set();
+      for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) {
+        if (m.t[y][x] !== 'table' || done.has(x + ',' + y) || !seen(x, y)) continue;
+        const grp = [], q = [[x, y]]; done.add(x + ',' + y);
+        while (q.length) { const [a, b] = q.pop(); grp.push([a, b]); for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const k = (a + dx) + ',' + (b + dy); if (!done.has(k) && m.t[b + dy] && m.t[b + dy][a + dx] === 'table') { done.add(k); q.push([a + dx, b + dy]); } } }
+        const px = ox + (grp.reduce((s, g) => s + g[0], 0) / grp.length + 0.5) * cell, py = oy + (grp.reduce((s, g) => s + g[1], 0) / grp.length + 0.5) * cell;
+        c.save(); c.translate(px, py); c.rotate(-0.25); c.fillStyle = '#f6f0e2'; c.strokeStyle = '#2a2230'; c.lineWidth = 1; c.beginPath(); c.roundRect(-4, -4, 8, 8, 1.6); c.fill(); c.stroke();
+        c.fillStyle = '#2a2230'; for (const [a, b] of [[-2, -2], [0, 0], [2, 2]]) { c.beginPath(); c.arc(a, b, 0.8, 0, 7); c.fill(); } c.restore();
+      }
+    }
     // exits off the edge: a red arrow and the place's name; doors within: a small mark and a name
     const named = [];
     for (const e of exits()) {
@@ -428,7 +440,7 @@
       Menu.pane('<canvas class="mapcv" width="' + W + '" height="' + H + '"></canvas>');
       const cv = Menu.paneEl.querySelector('canvas'), draw = v === 0 ? Menu.drawArea : Menu.drawRegion; draw(cv);
       clearInterval(timer); if (v !== 0) timer = setInterval(() => { if (cv.isConnected) draw(cv); else clearInterval(timer); }, 120);
-      Menu.desc(v === 0 ? 'Red arrows: the ways out. + Maren prays here, ♪ Finch plays here (faded until you rest); a rod marks a fishing spot.' : Menu.regionSummary());
+      Menu.desc(v === 0 ? 'Red arrows: the ways out. + Maren prays here, ♪ Finch plays here (faded until you rest); a rod marks a fishing spot, a die a table for Bones.' : Menu.regionSummary());
     };
     for (;;) {
       show(view);

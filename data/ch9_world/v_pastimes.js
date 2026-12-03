@@ -21,6 +21,9 @@
     coast: [['mackerel', 45, 1], ['flounder', 35, 2], ['boot', 8, 1]],
     north: [['char', 70, 2], ['trout', 20, 2], ['boot', 6, 1]]
   };
+  // sizes, in inches, for the Angler's Log: [smallest, largest]; most catches land near the middle, a few run big
+  D.fishSize = { perch: [6, 15], trout: [9, 26], goldcarp: [12, 30], eel: [16, 44], mudcarp: [10, 28], mackerel: [10, 19], flounder: [8, 22], char: [10, 30] };
+  D.fishRegion = { vale: 'in the Vale\'s rivers and ponds', fen: 'in the fens', coast: 'along the coast', north: 'in the frozen north' };
   D.fishWhere = { brackenford: 'vale', thornwood: 'vale', mill: 'vale', v_road: 'vale', mirefen: 'fen', tidemill: 'fen', saltmere: 'coast', saltpans: 'coast', wreck: 'coast',
     karrow: 'north', frostpass: 'north', falls: 'north', v_snowroad: 'north', highmoor: 'vale', ashfall: 'vale' };
 

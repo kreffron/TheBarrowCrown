@@ -449,6 +449,7 @@ Menu.journal = async function () {
     if (places.some(p => p.found && p.kind === 'pray')) items.push({ label: "Maren's prayers", value: '~pray' });
     if (places.some(p => p.found && p.kind === 'busk')) items.push({ label: "Finch's stages", value: '~busk' });
     if (Object.keys(G.S.deeds || {}).length) items.push({ label: 'Deeds', right: String(Object.keys(G.S.deeds).length), value: '~deeds' });
+    if (G.S.fished) items.push({ label: 'Angler\'s Log', right: String(G.S.fished), value: '~angler' });
     return items;
   };
   const show = v => {
@@ -459,6 +460,7 @@ Menu.journal = async function () {
     if (v === '~talk') { Menu.pane('<div class="sumhead">Recent conversations</div><div class="dim">The last ' + G.S.dlog.length + ' lines said, newest first, and the choices you made. Open it to read back.</div>', 'journal'); return; }
     if (v === '~done') { Menu.pane('<div class="sumhead">Completed</div><div class="dim">' + done.length + ' quests done. Open the list to read them back, step by step.</div>', 'journal'); return; }
     if (v === '~deeds') { Menu.pane(Menu.deedsPage(), 'journal'); return; }
+    if (v === '~angler') { Menu.pane(Menu.anglerPage(), 'journal'); return; }
     if (v === '~pray' || v === '~busk') { Menu.pane(Menu.placesPage(v.slice(1)), 'journal'); return; }
     if (v.indexOf('~chron') === 0) {
       const n = +v.slice(6), lines = G.D.chronicle.filter(e => G.cond(e[0]) && (e[2] || 1) === n).map(e => e[1]);

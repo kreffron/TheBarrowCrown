@@ -129,6 +129,10 @@ body.touch #pad { display: flex; width: 100%; max-width: 560px; justify-content:
 .pb.on { background: #3a4380; }
 .abtn { display: flex; gap: 14px; }
 .abtn .pb { width: 60px; height: 60px; border-radius: 50%; }
+.abtn .pb.abil { flex-direction: column; background: #3a2a14; border-color: #c8a050; color: #ffe8b0; font: bold 11px sans-serif; line-height: 1.1; text-align: center; padding: 0 4px; }
+.abtn .pb.abil small { font: 9px sans-serif; color: #e8d0a0; } .abtn .pb.abil.on { background: #5a4220; }
+.abtn .pb.abil.hide { visibility: hidden; }   /* (kept in place, so A and B never move) */
+body.touch.side .abtn .pb.abil { order: 3; }
 /* sideways phone: the pad lies over the whole screen, d-pad at the left edge and the buttons at the right */
 body.touch.side #pad { position: fixed; inset: 0; height: auto; max-width: none; padding: 0 14px 22px; align-items: flex-end; pointer-events: none; }
 body.touch.side #pad > * { pointer-events: auto; }
@@ -346,7 +350,7 @@ body.nb .win .qdone { color: #8f826e; } body.nb .pcell .ps em { color: #f6efe0; 
       <div class="pb" data-btn="left">&#9664;</div><span></span><div class="pb" data-btn="right">&#9654;</div>
       <span></span><div class="pb" data-btn="down">&#9660;</div><span></span>
     </div>
-    <div class="abtn"><div class="pb" data-btn="b">B</div><div class="pb" data-btn="a">A</div></div>
+    <div class="abtn"><div class="pb abil hide" data-btn="ability"></div><div class="pb" data-btn="b">B</div><div class="pb" data-btn="a">A</div></div>
   </div>
 </div>
 <script>
@@ -650,9 +654,15 @@ G.loadOpts = () => {
 };
 // '{a}', '{b}', '{menu}' and so on in a message become the key bound to that action ('Press {a}' -> 'Press E').
 // The name of the button for an action, as the player sees it: on a touch screen the on-screen A and B buttons stand
-// for confirm and back, so those read 'A' and 'B'; otherwise (and for every other action) the first key bound to it.
+// for confirm and back, so those read 'A' and 'B', and switching, the ability and running say what to do instead (tap a
+// face; the ability button; hold a direction); otherwise the first key bound to the action.
 G.isTouch = () => !!(document.body && document.body.classList.contains('touch'));
-G.btn = id => { if ((id === 'a' || id === 'b') && G.isTouch()) return id.toUpperCase(); const k = (G.bindings()[id] || [])[0]; return k ? G.keyName(k) : ''; };
+G.btn = id => { if (G.isTouch()) { const t = { a: 'A', b: 'B', switch: 'tap a face', ability: 'the ability button', run: 'a direction' }[id]; if (t) return t; } const k = (G.bindings()[id] || [])[0]; return k ? G.keyName(k) : ''; };
+// Hints written with the default keys in them ('(C to switch)', 'press F') read the player's own keys, or on a
+// touch screen what to tap instead. Applied to everything said and toasted.
+G.keyFix = s => typeof s !== 'string' || !/C to switch|press F\b/.test(s) ? s : s
+  .replace(/\(C to switch\)/g, () => G.isTouch() ? '(tap a face to switch)' : '(' + G.btn('switch') + ' to switch)')
+  .replace(/\bpress F\b/g, () => G.isTouch() ? 'use the ability button' : 'press ' + G.btn('ability'));
 G.keyText = s => String(s).replace(/\{([a-z_]+)\}/g, (m, id) => G.btn(id) || m);
 G.saveOpts = () => { try { localStorage.setItem('barrowcrown.opts', JSON.stringify(G.opts)); } catch (e) { /* ignore */ } };
 
@@ -737,7 +747,7 @@ G.down = function (b, repeat) {
   if (repeat) { if (G.modals.length && (b === 'up' || b === 'down' || b === 'left' || b === 'right')) G.press(b); return; }
   if (G.held[b]) return;
   G.held[b] = true;
-  if (b === 'up' || b === 'down' || b === 'left' || b === 'right') { G.dirOrder = G.dirOrder.filter(d => d !== b); G.dirOrder.push(b); G.tapDir = b; }   // tapDir: a press too quick to be seen held still turns (or steps)   // only real directions (holding C or F used to crash the field)
+  if (b === 'up' || b === 'down' || b === 'left' || b === 'right') { if (!G.dirOrder.length) G.dirSince = performance.now(); G.dirOrder = G.dirOrder.filter(d => d !== b); G.dirOrder.push(b); G.tapDir = b; }   // dirSince: when the pad was first pressed (touch running)   // tapDir: a press too quick to be seen held still turns (or steps)   // only real directions (holding C or F used to crash the field)
   G.press(b);
 };
 // A menu hotkey works from the field; pressed again while its menu is open, it backs out.
@@ -747,7 +757,7 @@ G.hotkey = function (h) {
   if (G.modals.length) { if (G.menu && G.menu.hot === h) G.press('b'); return; }
   if (G.scene === 'field' && G.scenePress && !G.busy && !Field.p.moving && !G.cine) Field.exec(() => G.menu.openHot(h));
 };
-G.up = function (b) { G.held[b] = false; G.dirOrder = G.dirOrder.filter(d => d !== b); };
+G.up = function (b) { G.held[b] = false; G.dirOrder = G.dirOrder.filter(d => d !== b); if (!G.dirOrder.length) G.dirSince = 0; };
 G.initInput = function () {
   G.buildKeymap();
   window.addEventListener('keydown', e => {
@@ -758,7 +768,7 @@ G.initInput = function () {
     e.preventDefault(); G.down(b, e.repeat);
   });
   window.addEventListener('keyup', e => { const k = G.normKey(e.key); for (const b of [G.KEYMAP[k], G.BKEYMAP[k]]) if (b) G.up(b); });
-  window.addEventListener('blur', () => { G.held = {}; G.dirOrder = []; });
+  window.addEventListener('blur', () => { G.held = {}; G.dirOrder = []; G.dirSince = 0; });
   // touch pad
   document.querySelectorAll('[data-btn]').forEach(el => {
     const b = el.getAttribute('data-btn');
@@ -1722,6 +1732,7 @@ UI.logLine = function (who, text, kind) {
   if (log.length > 80) log.splice(0, log.length - 80);
 };
 UI.say = async function (who, text, keep) {
+  text = G.keyFix(text);
   // narration is the Dungeon Master talking, with his portrait; asides in brackets ('(Tip) ...') stay plain
   if (!who && text && G.opts.dmNarrator !== false && !/^\s*\(/.test(String(text))) who = 'The Dungeon Master';
   UI.logLine(who, text);
@@ -1760,6 +1771,7 @@ UI.nextBark = function () {
 };
 UI.toast = function (text) {
   if (G.fast) return;
+  text = G.keyFix(text);
   const t = UI.el('div', 'toast', UI.esc(text));
   UI.toasts.appendChild(t);
   setTimeout(() => t.classList.add('out'), 2300);
@@ -1834,7 +1846,13 @@ const DV = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 const OPP = { up: 'down', down: 'up', left: 'right', right: 'left' };
 Field.MOVE_MS = 150;
 // Running: hold the Run key (Shift), or turn on Always run in Options (then holding Run walks). Twice as quick, near enough.
-Field.running = () => !!G.opts.alwaysRun !== !!G.held.run;
+// Running: hold the run key (or the reverse, with Options > Always run). On a touch screen, which has no run key,
+// keeping a direction held for a moment breaks into a run (TOUCH_RUN_MS), and letting go walks again.
+Field.TOUCH_RUN_MS = 650;
+Field.running = () => {
+  if (G.isTouch()) return !!G.opts.alwaysRun || !!G.held.run || !!(G.dirSince && performance.now() - G.dirSince > Field.TOUCH_RUN_MS);
+  return !!G.opts.alwaysRun !== !!G.held.run;
+};
 Field.moveMs = () => Field.running() ? Field.MOVE_MS * 0.55 : Field.MOVE_MS;
 
 Field.load = function (id) {
@@ -1966,7 +1984,12 @@ Field.press = function (b) {
   if (b === 'a') Field.interact();
   else if (b === 'b' && !Field.p.moving) Field.exec(() => Menu.open());
   else if (b === 'switch' && !Field.p.moving) Field.switchLeader();
-  else if (b === 'ability' && !Field.p.moving) Field.exec(() => Field.ability());
+  else if (b === 'ability' && !Field.p.moving) {
+    // from the touch button: if someone else has to lead for this, hand them the lead first
+    const h = G.isTouch() && Field.abilityHere();
+    if (h && h.need && h.need !== Field.leader() && G.S.party.some(m => m.id === h.need)) Field.switchLeader(h.need);
+    Field.exec(() => Field.ability());
+  }
 };
 // What the interact key would use right now: the thing in front of the leader (or across a counter), or null.
 Field.target = function () {
@@ -2448,11 +2471,44 @@ Field.ability = async function () {
   if (th && th.def.type === 'chest' && th.def.lock && who === 'dask' && !G.flag('u.' + th.key) && !G.flag('o.' + th.key)) {
     G.setFlag('u.' + th.key); G.audio.sfx('door'); await UI.say('Dask', 'There. Clean as a whistle.'); await Field.openChest(th); return;
   }
-  if (who === 'finch' && th && th.def.ambient && !th.def.say) { await UI.say('Finch', 'A song for you, little one.'); await UI.say(null, 'The animal listens, head on one side, then wanders off looking pleased.'); return; }
+  if (who === 'finch' && th && Field.isCritter(th)) { await UI.say('Finch', 'A song for you, little one.'); await UI.say(null, 'The animal listens, head on one side, then wanders off looking pleased.'); return; }
   if (who === 'maren') { await UI.say('Maren', G.pick(['Not here. The Lamplighter listens best at a shrine, an altar, an old lamp.', 'This is no place to pray. Find me a shrine.'])); return; }
   if (who === 'finch' && (G.D.towns || {})[Field.map.id]) { await UI.say('Finch', 'Nobody here will stand still for a song. A square, a common room, a dock: that is where you play.'); return; }
   await UI.say(name, G.pick(Field.LEAD[who].none));
 };
+// An animal wandering about (a hen, a dog, a goat...): ambient, with no lines, and no person's sprite (a passing farmer is not one).
+Field.isCritter = th => !!(th && th.def.ambient && !th.def.say && !th.def.script && !G.D.sprites[th.def.sprite]);
+// What the leader's ability would do right now, for the touch ability button: { label, need } or null (need: who has
+// to lead for it). Covers puzzle pieces, the leader-only things in the world (praying, playing, smashing, picking a
+// lock, lighting a lamp, lending a hand), locked chests, and Finch singing to an animal. Things already done show none.
+Field.abilityHere = function () {
+  if (!Field.map) return null;
+  const who = Field.leader(), th = Field.faced();
+  if (Field.map.hasPz && Puzzle.abilityHere) { const r = Puzzle.abilityHere(who, th); if (r) return r; }
+  if (!th) return null;
+  const a = th.def.abil;
+  if (a) {
+    const c0 = (a.script || [])[0] || [];
+    if ((c0[0] === 'pray' || c0[0] === 'busk') && G.flag(c0[0] + '.' + c0[1])) return null;      // used until the next rest
+    if (c0[0] === 'if' && typeof c0[1] === 'string' && G.cond(c0[1])) return null;                  // already done
+    return { label: a.label || { runa: 'Heave', dask: 'Pick', maren: 'Bless', finch: 'Play' }[a.who] || 'Use', need: a.who };
+  }
+  if (th.def.type === 'chest' && th.def.lock && !G.flag('u.' + th.key) && !G.flag('o.' + th.key)) return { label: 'Pick lock', need: 'dask' };
+  if (Field.isCritter(th)) return { label: 'Sing', need: 'finch' };
+  return null;
+};
+// The touch ability button (a third round button by A and B, phones only): shown only when the ability can do
+// something here, named for it; if someone else has to lead, it says who, and tapping it hands the lead to them first.
+Field.abilBtn = function () {
+  const el = Field.abEl || (Field.abEl = document.querySelector('#pad .abil')); if (!el || !G.isTouch()) return;
+  const h = G.scene === 'field' && !G.busy && !G.modals.length && !G.cine && Field.map && !(Field.fishState && Field.fishState.on) ? Field.abilityHere() : null;
+  const ok = h && (h.need === Field.leader() || G.S.party.some(m => m.id === h.need));
+  const key = ok ? h.label + '|' + (h.need === Field.leader() ? '' : h.need) : '';
+  if (el.dataset.k === key) return; el.dataset.k = key;
+  el.classList.toggle('hide', !ok);
+  el.innerHTML = ok ? '<b>' + UI.esc(h.label) + '</b>' + (h.need === Field.leader() ? '' : '<small>' + UI.esc(Field.nameOf(h.need)) + '</small>') : '';
+};
+setInterval(() => { try { Field.abilBtn(); } catch (e) { /* the button is a convenience: never let it get in the way */ } }, 150);
 // A thing waiting for one particular leader glints in that leader's colour while they are in front.
 Field.drawAbilMark = function (c, th, x, y) {
   const a = th.def.abil; if (!a || a.who !== Field.leader()) return;
@@ -2484,7 +2540,7 @@ Field.hud = function (force, sx, sy) {
   el.dataset.k = key;
   const lead = Field.leader(), L = Field.LEAD[lead] || {};
   el.innerHTML = G.S.party.map(m => '<span class="lchip' + (m.id === lead ? ' on' : '') + '" data-id="' + m.id + '" title="' + UI.esc(Field.nameOf(m.id)) + '"><img src="' + (B.faceURL ? B.faceURL(m.id, 0, null, true) : '') + '"></span>').join('') +
-    '<span class="lname"><b>' + UI.esc(Field.nameOf(lead)) + '</b> · ' + UI.esc(L.name || '') + ' <em>' + Menu.keyHint('ability') + '</em><br><small>' + Menu.keyHint('switch') + ' to switch</small></span>';
+    '<span class="lname"><b>' + UI.esc(Field.nameOf(lead)) + '</b> · ' + UI.esc(L.name || '') + (G.isTouch() ? '' : ' <em>' + Menu.keyHint('ability') + '</em>') + '<br><small>' + (G.isTouch() ? 'tap a face to switch' : Menu.keyHint('switch') + ' to switch') + '</small></span>';
 };
 
 /* ---------- walking rounds: outdoor folk loop through 3-5 spots near home and stop a while at each ---------- */
@@ -2883,6 +2939,29 @@ const Puzzle = G.puzzle = { bumpT: 0, song: {} };
     }
     if (who === 'dask') return Puzzle.pebble();
     return false;
+  };
+  // For the touch ability button: what a leader's ability would do here, without doing it: { label, need } or null.
+  // Mirrors Puzzle.ability. `need` is who has to lead (the button can switch to them first).
+  Puzzle.abilityHere = function (who, th) {
+    if (th && th.def.pz && ['plate', 'gap'].indexOf(th.def.pz) < 0 && !(th.def.pz === 'trap' && (!Puzzle.spotted(th) || G.flag('pzd.' + th.key))) && !(th.def.pz === 'secret' && !Puzzle.spotted(th))) {
+      const d = th.def, k = d.pz;
+      if (k === 'lever') return d.who ? { label: 'Haul', need: d.who } : null;       // (anyone can pull the others, with A)
+      if (k === 'mirror') return d.who ? { label: 'Turn', need: d.who } : null;
+      if (k === 'sentry') return d.lull ? { label: 'Sing', need: 'finch' } : null;
+      if (k === 'lamp') return Puzzle.lit(th) ? null : { label: 'Light', need: d.who || 'maren' };
+      const need = d.who || NEED[k], label = { block: 'Shove', trap: 'Disarm', secret: 'Open', chime: 'Strike', beast: 'Sing' }[k];
+      return need && need !== 'none' && label ? { label, need } : null;
+    }
+    // Dask's pebble: a light plate he can see, in line within five squares, with nothing in the way
+    const p = Field.p, v = DV[p.dir];
+    for (let i = 1; i <= 5; i++) {
+      const x = p.x + v[0] * i, y = p.y + v[1] * i, t = Field.tile(x, y); if (!t) break;
+      const plate = at(x, y, 'plate');
+      if (plate && Puzzle.spotted(plate)) return plate.def.light && !G.flag('pzp.' + plate.key) ? { label: 'Flick', need: 'dask' } : null;
+      const solid = Field.thingsAt(x, y).some(o => Field.isSolid(o) && !pz(o, 'gap')), ts = G.D.tiles[t];
+      if (solid || (ts.solid && !/water|pit|chasm|shallows|void/.test(t) && !at(x, y, 'gap'))) break;
+    }
+    return null;
   };
   // A (talk/look) on a puzzle piece: what it is, and who could deal with it.
   const LOOK = {
@@ -13470,6 +13549,7 @@ Menu.journal = async function () {
     if (places.some(p => p.found && p.kind === 'pray')) items.push({ label: "Maren's prayers", value: '~pray' });
     if (places.some(p => p.found && p.kind === 'busk')) items.push({ label: "Finch's stages", value: '~busk' });
     if (Object.keys(G.S.deeds || {}).length) items.push({ label: 'Deeds', right: String(Object.keys(G.S.deeds).length), value: '~deeds' });
+    if (G.S.fished) items.push({ label: 'Angler\'s Log', right: String(G.S.fished), value: '~angler' });
     return items;
   };
   const show = v => {
@@ -13480,6 +13560,7 @@ Menu.journal = async function () {
     if (v === '~talk') { Menu.pane('<div class="sumhead">Recent conversations</div><div class="dim">The last ' + G.S.dlog.length + ' lines said, newest first, and the choices you made. Open it to read back.</div>', 'journal'); return; }
     if (v === '~done') { Menu.pane('<div class="sumhead">Completed</div><div class="dim">' + done.length + ' quests done. Open the list to read them back, step by step.</div>', 'journal'); return; }
     if (v === '~deeds') { Menu.pane(Menu.deedsPage(), 'journal'); return; }
+    if (v === '~angler') { Menu.pane(Menu.anglerPage(), 'journal'); return; }
     if (v === '~pray' || v === '~busk') { Menu.pane(Menu.placesPage(v.slice(1)), 'journal'); return; }
     if (v.indexOf('~chron') === 0) {
       const n = +v.slice(6), lines = G.D.chronicle.filter(e => G.cond(e[0]) && (e[2] || 1) === n).map(e => e[1]);
@@ -14118,6 +14199,18 @@ Menu.shop = async function (shopId) {
       c.fillStyle = PAPER; c.strokeStyle = sc[0] === 'pray' ? '#8a6a10' : '#8a2a4a'; c.lineWidth = 1; c.beginPath(); c.arc(px, py, 4.5, 0, 7); c.fill(); c.stroke();
       c.fillStyle = c.strokeStyle; c.font = 'bold 8px Georgia, serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(sc[0] === 'pray' ? '+' : '♪', px, py + 0.5); c.globalAlpha = 1;
     }
+    // a game of Bones to be had: a little die on each table (each group of table squares) in an inn that plays
+    if ((G.D.bonesDefault || {})[m.id] && !(G.tutorial && G.tutorial())) {
+      const done = new Set();
+      for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) {
+        if (m.t[y][x] !== 'table' || done.has(x + ',' + y) || !seen(x, y)) continue;
+        const grp = [], q = [[x, y]]; done.add(x + ',' + y);
+        while (q.length) { const [a, b] = q.pop(); grp.push([a, b]); for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const k = (a + dx) + ',' + (b + dy); if (!done.has(k) && m.t[b + dy] && m.t[b + dy][a + dx] === 'table') { done.add(k); q.push([a + dx, b + dy]); } } }
+        const px = ox + (grp.reduce((s, g) => s + g[0], 0) / grp.length + 0.5) * cell, py = oy + (grp.reduce((s, g) => s + g[1], 0) / grp.length + 0.5) * cell;
+        c.save(); c.translate(px, py); c.rotate(-0.25); c.fillStyle = '#f6f0e2'; c.strokeStyle = '#2a2230'; c.lineWidth = 1; c.beginPath(); c.roundRect(-4, -4, 8, 8, 1.6); c.fill(); c.stroke();
+        c.fillStyle = '#2a2230'; for (const [a, b] of [[-2, -2], [0, 0], [2, 2]]) { c.beginPath(); c.arc(a, b, 0.8, 0, 7); c.fill(); } c.restore();
+      }
+    }
     // exits off the edge: a red arrow and the place's name; doors within: a small mark and a name
     const named = [];
     for (const e of exits()) {
@@ -14405,7 +14498,7 @@ Menu.shop = async function (shopId) {
       Menu.pane('<canvas class="mapcv" width="' + W + '" height="' + H + '"></canvas>');
       const cv = Menu.paneEl.querySelector('canvas'), draw = v === 0 ? Menu.drawArea : Menu.drawRegion; draw(cv);
       clearInterval(timer); if (v !== 0) timer = setInterval(() => { if (cv.isConnected) draw(cv); else clearInterval(timer); }, 120);
-      Menu.desc(v === 0 ? 'Red arrows: the ways out. + Maren prays here, ♪ Finch plays here (faded until you rest); a rod marks a fishing spot.' : Menu.regionSummary());
+      Menu.desc(v === 0 ? 'Red arrows: the ways out. + Maren prays here, ♪ Finch plays here (faded until you rest); a rod marks a fishing spot, a die a table for Bones.' : Menu.regionSummary());
     };
     for (;;) {
       show(view);
@@ -14497,6 +14590,28 @@ const up0 = Field.update; Field.update = function () { const r = up0.apply(this,
   if (G.S && Field.map && Field.p && Field.p.moving && !(G.S.deeds && G.S.deeds.night) && !Field.map.indoor && !Field.map.def.dark && G.isNight && G.isNight()) G.deed('night'); return r; };
 const ban0 = Field.banner; Field.banner = function () { const r = ban0.apply(this, arguments); if (r && Object.keys(G.S.flags).filter(k => k.indexOf('named.') === 0).length >= 20) G.deed('wander'); return r; };
 
+// ================= the Angler's Log =================
+// Every kind of fish (and the boot): how many, where the first came from, the biggest. G.S.anglerLog[id] = { n, map, best }.
+function logCatch(id) {
+  const L = G.S.anglerLog = G.S.anglerLog || {}, r = (D().fishSize || {})[id];
+  const f = Math.min(1, (Math.random() + Math.random()) / 2 * 0.85 + (Math.random() < 0.1 ? 0.3 : 0)), inches = r ? Math.round(r[0] + (r[1] - r[0]) * f) : 0;   // mostly middling, now and then a big one
+  const e = L[id] = L[id] || { n: 0, map: Field.map ? Field.map.id : '', best: 0 };
+  e.n++; if (inches > e.best) e.best = inches;
+  return inches;
+}
+Menu.anglerPage = function () {
+  const L = G.S.anglerLog || {}, C = D().catches || {}, R = D().fishRegion || {}, seen = new Set(), rows = [];
+  for (const [reg, list] of Object.entries(C)) for (const [id] of list) { if (seen.has(id)) continue; seen.add(id); rows.push([id, reg]); }
+  rows.sort((a, b) => (a[0] === 'boot') - (b[0] === 'boot'));
+  const kinds = rows.filter(([id]) => id !== 'boot'), got = kinds.filter(([id]) => L[id]).length;
+  const place = id => (G.D.maps[id] && G.D.maps[id].name) || id;
+  const missing = {}; for (const [id, reg] of kinds) if (!L[id]) missing[reg] = (missing[reg] || 0) + 1;
+  const still = Object.entries(missing).map(([reg, n]) => n + ' ' + (R[reg] || reg)).join(' · ');
+  return '<div class="sumhead">The Angler\'s Log</div><div class="dim">' + (G.S.fished || 0) + ' landed in all · ' + got + ' of ' + kinds.length + ' kinds.</div><div class="chron">' +
+    rows.filter(([id]) => L[id]).map(([id]) => { const e = L[id], it = D().items[id] || { name: id };
+      return '<div>' + (id === 'boot' ? '✗' : '✦') + ' <b>' + UI.esc(it.name) + '</b> × ' + e.n + (e.best ? ' · biggest ' + e.best + ' in.' : '') + '<br><span class="dim">first caught at ' + UI.esc(place(e.map)) + '</span></div>'; }).join('') +
+    (still ? '<div class="dim">Not yet caught: ' + UI.esc(still) + '.</div>' : '<div class="dim">Every kind there is. The DM tips his hat.</div>') + '</div>';
+};
 // ================= fishing spots =================
 // One spot on each sizable stretch of water (a lake, a river, the sea front) where fishing is allowed: a rod propped
 // in a forked stick on the bank, facing the water. They are found when the map loads: for each body of water of at
@@ -14659,7 +14774,9 @@ async function fish(f, pole) {
   } finally { done(); if (F.pole) F.pole.def.gfx = 'fishpole_' + F.pole.dir; F.on = false; F.pole = null; }
   cv.style.display = 'none';
   const it = D().items[result];
-  if (it) { G.give(result); G.S.fished = (G.S.fished || 0) + 1; G.audio.sfx(result === 'goldcarp' ? 'good' : result === 'boot' ? 'bad' : 'item'); say((result === 'boot' ? 'You haul up… ' : 'Caught: ') + it.name + '!');
+  if (it) { G.give(result); G.S.fished = (G.S.fished || 0) + 1; G.audio.sfx(result === 'goldcarp' ? 'good' : result === 'boot' ? 'bad' : 'item');
+    const inches = logCatch(result), best = inches && G.S.anglerLog[result].best === inches && G.S.anglerLog[result].n > 1;
+    say((result === 'boot' ? 'You haul up… ' : 'Caught: ') + it.name + (inches ? ', ' + inches + ' inches' : '') + '!' + (best ? '  Your biggest yet.' : ''));
     G.deed(result === 'boot' ? 'boot' : 'firstcatch'); if (result === 'goldcarp') G.deed('goldcarp'); if (G.S.fished >= 10) G.deed('angler'); }
   else say({ quit: 'You reel in the line.', early: 'Too soon. The fish spooks.', late: 'Too slow. It got away.', lost: 'The line goes slack. It got away.' }[result] || '');
   await rw(it ? 1500 : 1100); box.remove();
@@ -24257,22 +24374,22 @@ window.addEventListener('load', function () {
   function smash(ch, map, x, y, gfx, text, after) {
     const f = 'lead.' + map + '.runa';
     D.placeNear(map, null, x, y, { tag: 'lead_runa' + ch, type: 'obj', gfx, unless: f, script: [['note', text], ['note', HINT.runa]],
-      abil: { who: 'runa', script: [['say', 'Runa', 'Stand back.'], ['sfx', 'hit'], ['shake', 300], ['note', after], ['set', f], ['gold', 50 * ch], ['give', POT[ch], 2], ['xp', 25 * ch], ['remove']] } });
+      abil: { who: 'runa', label: 'Smash', script: [['say', 'Runa', 'Stand back.'], ['sfx', 'hit'], ['shake', 300], ['note', after], ['set', f], ['gold', 50 * ch], ['give', POT[ch], 2], ['xp', 25 * ch], ['remove']] } });
   }
   function pick(ch, map, x, y, text, loot) {
     const f = 'lead.' + map + '.dask';
     D.placeNear(map, null, x, y, { tag: 'lead_dask' + ch, type: 'obj', gfx: 'chest', gfxIf: [f, 'chestOpen'], script: [['if', f, [['note', 'Empty now. Dask took everything, including the dust.']], [['note', text], ['note', HINT.dask]]]],
-      abil: { who: 'dask', script: [['if', f, [['say', 'Dask', 'Already done. I do not do encores.']], [['say', 'Dask', 'Two pins, a twist, and a little patience...'], ['sfx', 'door'], ['note', 'Click.'], ['set', f], ['gold', 70 * ch], ['give', loot], ['give', POT[ch], 1], ['xp', 25 * ch]]]] } });
+      abil: { who: 'dask', label: 'Pick lock', script: [['if', f, [['say', 'Dask', 'Already done. I do not do encores.']], [['say', 'Dask', 'Two pins, a twist, and a little patience...'], ['sfx', 'door'], ['note', 'Click.'], ['set', f], ['gold', 70 * ch], ['give', loot], ['give', POT[ch], 1], ['xp', 25 * ch]]]] } });
   }
   function lamp(ch, map, x, y, text, after) {
     const f = 'lead.' + map + '.maren';
     D.placeNear(map, null, x, y, { tag: 'lead_maren' + ch, type: 'obj', gfx: 'lampDead', gfxIf: [f, 'lamp'], script: [['if', f, [['note', 'The old lamp burns, small and steady.']], [['note', text], ['note', HINT.maren]]]],
-      abil: { who: 'maren', script: [['if', f, [['say', 'Maren', 'It is lit. It will stay lit.']], [['say', 'Maren', 'Lamplighter, here is one of yours.'], ['sfx', 'heal'], ['note', after], ['set', f], ['heal', 'all'], ['xp', 40 * ch], ['gold', 30 * ch]]]] } });
+      abil: { who: 'maren', label: 'Light', script: [['if', f, [['say', 'Maren', 'It is lit. It will stay lit.']], [['say', 'Maren', 'Lamplighter, here is one of yours.'], ['sfx', 'heal'], ['note', after], ['set', f], ['heal', 'all'], ['xp', 40 * ch], ['gold', 30 * ch]]]] } });
   }
   function charm(ch, map, x, y, sprite, who, plea, song, thanks, loot) {
     const f = 'lead.' + map + '.finch';
     D.placeNear(map, null, x, y, { tag: 'lead_finch' + ch, type: 'npc', sprite, dir: 'down', script: [['if', f, [['say', who, thanks]], [['say', who, plea], ['note', HINT.finch]]]],
-      abil: { who: 'finch', script: [['if', f, [['say', who, thanks]], [['say', 'Finch', song], ['sfx', 'good'], ['note', 'Finch plays. Bit by bit, the frown comes undone.'], ['say', who, thanks], ['set', f], ['give', loot], ['gold', 40 * ch], ['xp', 25 * ch]]]] } });
+      abil: { who: 'finch', label: 'Play', script: [['if', f, [['say', who, thanks]], [['say', 'Finch', song], ['sfx', 'good'], ['note', 'Finch plays. Bit by bit, the frown comes undone.'], ['say', who, thanks], ['set', f], ['give', loot], ['gold', 40 * ch], ['xp', 25 * ch]]]] } });
   }
   Object.assign(D.speakers, { 'Old Mags': '#d8c0a8', 'Sulky Sailor': '#a8c0d8', 'Elder Gudrun': '#d8d0e8', 'Heckler': '#e8c8a0', 'Young Recruit': '#c8d0a8' });
   Object.assign(D.sprites, {
@@ -25214,44 +25331,44 @@ window.addEventListener('load', function () {
     const rowsB = D.maps[o.map].rows.findIndex(r => r.indexOf(ib) >= 0), colB = D.maps[o.map].rows[rowsB].indexOf(ib);
     const toB = ['warp', o.map, beside(o.map, colB, rowsB)], toA = ['warp', o.map, beside(o.map, colA, rowsA)];
     A.script = [['if', f, [['note', o.through], toB], [['note', o.text], ['note', HINT[who]]]]];
-    A.abil = { who, script: [['if', f, [['note', o.through], toB], [['say', NAME[who], o.line], ['sfx', who === 'dask' ? 'door' : 'hit'], ...(who === 'dask' ? [] : [['shake', 300]]), ['note', o.after], ['set', f], ['xp', 25 * o.ch]]]] };
+    A.abil = { who, label: o.label || { runa: 'Clear', dask: 'Open', maren: 'Light', finch: 'Play' }[who], script: [['if', f, [['note', o.through], toB], [['say', NAME[who], o.line], ['sfx', who === 'dask' ? 'door' : 'hit'], ...(who === 'dask' ? [] : [['shake', 300]]), ['note', o.after], ['set', f], ['xp', 25 * o.ch]]]] };
     Bt.script = [['note', o.through], toA];
   }
   function cache(o) {
     const f = 'ex.' + o.map + '.cache.' + o.who;
     put(o.map, o.at, { type: 'obj', gfx: o.gfx, gfxIf: [f, o.gfx === 'chest' ? 'chestOpen' : o.gfx === 'bars' ? 'rubbleFloor' : 'crate'],
       script: [['if', f, [['note', 'Empty now.']], [['note', o.text], ['note', HINT[o.who]]]]],
-      abil: { who: o.who, script: [['if', f, [['say', NAME[o.who], 'Already done.']], [['say', NAME[o.who], o.line], ['sfx', o.who === 'dask' ? 'door' : 'hit'], ['note', o.after], ['set', f], ...reward(o)]]] } });
+      abil: { who: o.who, label: o.label || { runa: 'Smash', dask: 'Pick lock', maren: 'Bless', finch: 'Play' }[o.who], script: [['if', f, [['say', NAME[o.who], 'Already done.']], [['say', NAME[o.who], o.line], ['sfx', o.who === 'dask' ? 'door' : 'hit'], ['note', o.after], ['set', f], ...reward(o)]]] } });
   }
   function moral(o) {
     const f = 'ex.' + o.map + '.moral';
     put(o.map, o.at, { type: 'obj', gfx: o.gfx, gfxIf: [f, o.gfx === 'chest' ? 'chestOpen' : o.gfx === 'bars' ? 'rubbleFloor' : o.gfx],
       script: [['if', f, [['note', 'Nothing more to do here.']], [['note', o.text], ['note', HINT[o.who]]]]],
-      abil: { who: o.who, script: [['if', f, [['note', 'Nothing more to do here.']], [['say', NAME[o.who], o.line], ['sfx', 'door'], ['note', o.q], ['set', f],
+      abil: { who: o.who, label: o.label || { runa: 'Lift', dask: 'Look closer', maren: 'Bless', finch: 'Play' }[o.who], script: [['if', f, [['note', 'Nothing more to do here.']], [['say', NAME[o.who], o.line], ['sfx', 'door'], ['note', o.q], ['set', f],
         ['choice', null, 'What does Runa say?', [[o.a[0], [...o.a[1], ...bonds(o.a[2])]], [o.b[0], [...o.b[1], ...bonds(o.b[2])]]]], ['xp', 20 * o.ch]]]] } });
   }
   function choice(o) {
     const f = 'ex.' + o.map + '.choice';
     put(o.map, o.at, { type: 'npc', sprite: o.sprite, dir: 'down', name: o.name,
       script: [['if', f, [['note', o.name + ' waves.']], [['note', o.text], ['note', HINT[o.who]]]]],
-      abil: { who: o.who, script: [['if', f, [['note', o.name + ' waves.']], [['note', o.q], ['set', f],
+      abil: { who: o.who, label: o.label || { runa: 'Help', dask: 'Help', maren: 'Comfort', finch: 'Play' }[o.who], script: [['if', f, [['note', o.name + ' waves.']], [['note', o.q], ['set', f],
         ['choice', null, 'What does Runa say?', [[o.a[0], [...o.a[1], ...bonds(o.a[2])]], [o.b[0], [...o.b[1], ...bonds(o.b[2])]]]]]]] } });
   }
   function bless(o) {
     const f = 'ex.' + o.map + '.bless';
     put(o.map, o.at, { type: 'obj', gfx: o.gfx, gfxIf: [f, o.lit], script: [['if', f, [['note', 'The lamp burns, small and steady.']], [['note', o.text], ['note', HINT.maren]]]],
-      abil: { who: 'maren', script: [['if', f, [['say', 'Maren', 'It is lit.']], [['say', 'Maren', 'Lamplighter, here is one of yours.'], ['sfx', 'heal'], ['note', o.after], ['set', f], ['set', 'blessNext', 1],
+      abil: { who: 'maren', label: 'Light', script: [['if', f, [['say', 'Maren', 'It is lit.']], [['say', 'Maren', 'Lamplighter, here is one of yours.'], ['sfx', 'heal'], ['note', o.after], ['set', f], ['set', 'blessNext', 1],
         ['note', 'Its light stays with you. (The party starts its next fight Blessed.)'], ['xp', 20 * o.ch]]]] } });
   }
   function rest(o) {
     const f = 'ex.' + o.map + '.rest';
     put(o.map, o.at, { type: 'obj', gfx: o.gfx, gfxIf: [f, o.done], script: [['if', f, [['note', 'It is quiet now.']], [['note', o.text], ['note', HINT.maren]]]],
-      abil: { who: 'maren', script: [['if', f, [['say', 'Maren', 'It is at rest.']], [['sfx', 'heal'], ['note', o.after], ['set', f], ...reward(o), ...lines(o.lines), ...(o.pair ? [['bond', o.pair.replace(/^runa_/, ''), 1]] : [])]]] } });
+      abil: { who: 'maren', label: 'Bless', script: [['if', f, [['say', 'Maren', 'It is at rest.']], [['sfx', 'heal'], ['note', o.after], ['set', f], ...reward(o), ...lines(o.lines), ...(o.pair ? [['bond', o.pair.replace(/^runa_/, ''), 1]] : [])]]] } });
   }
   function rescue(o) {
     const f = 'ex.' + o.map + '.rescue';
     put(o.map, o.at, { type: 'npc', sprite: o.sprite, dir: 'down', name: o.name, script: [['if', f, [['say', o.name, 'Thank you. Again.']], [['say', o.name, o.plea], ['note', HINT.runa]]]],
-      abil: { who: 'runa', script: [['if', f, [['say', o.name, 'Thank you. Again.']], [['say', 'Runa', 'Let me.'], ['sfx', 'hit'], ['shake', 250], ['note', o.after], ['set', f], ['say', o.name, o.offer], ['xp', 30 * o.ch],
+      abil: { who: 'runa', label: 'Lift', script: [['if', f, [['say', o.name, 'Thank you. Again.']], [['say', 'Runa', 'Let me.'], ['sfx', 'hit'], ['shake', 250], ['note', o.after], ['set', f], ['say', o.name, o.offer], ['xp', 30 * o.ch],
         ...(o.gift ? [['give', o.gift[0], o.gift[1]]] : []),
         ...(o.take ? [['choice', null, 'What does Runa say?', [[o.take[0], [['gold', o.take[1]], ['say', NAME[o.take[2]], o.take[4]], ['say', NAME[o.take[3]], o.take[5]], ['bond', o.take[2], 1], ['bond', o.take[3], -1]]],
           [o.refuse[0], [['say', NAME[o.refuse[1]], o.refuse[3]], ['say', NAME[o.refuse[2]], o.refuse[4]], ['bond', o.refuse[1], 1], ['bond', o.refuse[2], -1]]]]]] : []),
@@ -25260,12 +25377,12 @@ window.addEventListener('load', function () {
   function contest(o) {
     const f = 'ex.' + o.map + '.contest';
     put(o.map, o.at, { type: 'npc', sprite: o.sprite, dir: 'down', name: o.name, script: [['if', f, [['say', o.name, 'Again next winter, Runa.']], [['say', o.name, o.plea], ['note', HINT.runa]]]],
-      abil: { who: 'runa', script: [['if', f, [['say', o.name, 'Again next winter, Runa.']], [['say', 'Runa', 'Sit.'], ['sfx', 'hit'], ['note', o.after], ['set', f], ...reward(o), ...lines(o.lines), ...(o.pair ? [['bond', o.pair.replace(/^runa_/, ''), 1]] : [])]]] } });
+      abil: { who: 'runa', label: 'Help', script: [['if', f, [['say', o.name, 'Again next winter, Runa.']], [['say', 'Runa', 'Sit.'], ['sfx', 'hit'], ['note', o.after], ['set', f], ...reward(o), ...lines(o.lines), ...(o.pair ? [['bond', o.pair.replace(/^runa_/, ''), 1]] : [])]]] } });
   }
   function charm(o) {
     const f = 'ex.' + o.map + '.charm.' + o.sprite;
     put(o.map, o.at, { type: 'npc', sprite: o.sprite, dir: 'down', name: o.name, script: [['if', f, [['say', o.name, o.thanks]], [['say', o.name, o.plea], ['note', HINT.finch]]]],
-      abil: { who: 'finch', script: [['if', f, [['say', o.name, o.thanks]], [['say', 'Finch', o.song], ['sfx', 'good'], ['note', 'Finch plays. Bit by bit, the frown comes undone.'], ['say', o.name, o.thanks], ['set', f], ...reward(o),
+      abil: { who: 'finch', label: 'Play', script: [['if', f, [['say', o.name, o.thanks]], [['say', 'Finch', o.song], ['sfx', 'good'], ['note', 'Finch plays. Bit by bit, the frown comes undone.'], ['say', o.name, o.thanks], ['set', f], ...reward(o),
         ...lines(o.lines), ...(o.pair ? [['bond', o.pair.replace(/^runa_/, ''), 1]] : [])]]] } });
   }
   cut({"ch": 1, "who": "runa", "map": "thornwood", "a": [17, 5], "b": [17, 14], "gfx": "log", "text": "A fallen oak lies across an old deer-path. Beyond it, the path runs on into the trees.", "line": "Stand back.", "after": "Runa sets her shoulder to the trunk. It groans, rolls, and goes over. The deer-path runs clear.", "through": "The old deer-path, cleared. It cuts straight through the wood."});
@@ -25430,11 +25547,11 @@ window.addEventListener('load', function () {
   const HINT_M = 'A holy place. Maren could pray here. Put her in front and use her ability.', HINT_F = 'Finch could play here. Put him in front and use his ability.';
   for (const id in D.prayers) {
     const p = D.prayers[id];
-    D.placeNear(p.map, null, p.at[0], p.at[1], { type: 'obj', gfx: p.gfx, name: p.name, script: [['note', p.look], ['note', HINT_M]], abil: { who: 'maren', script: [['pray', id]] } });
+    D.placeNear(p.map, null, p.at[0], p.at[1], { type: 'obj', gfx: p.gfx, name: p.name, script: [['note', p.look], ['note', HINT_M]], abil: { who: 'maren', label: 'Pray', script: [['pray', id]] } });
   }
   for (const id in D.venues) {
     const v = D.venues[id];
-    D.placeNear(v.map, null, v.at[0], v.at[1], { type: 'obj', gfx: v.gfx, name: v.name, script: [['note', v.look], ['note', HINT_F]], abil: { who: 'finch', script: [['busk', id]] } });
+    D.placeNear(v.map, null, v.at[0], v.at[1], { type: 'obj', gfx: v.gfx, name: v.name, script: [['note', v.look], ['note', HINT_F]], abil: { who: 'finch', label: 'Perform', script: [['busk', id]] } });
   }
 })();
 
@@ -25567,7 +25684,7 @@ window.addEventListener('load', function () {
       ['Enemies on the map',
         'Enemies you can see have a red ring at their feet.\n\n· Story foes face one way: step in front of one and it comes for you.\n· Roaming bands wander and give chase. Beaten, they stay gone until you rest.\n· Reach one from behind: you move first. Caught from behind: they do.\n\nOutdoors, random fights start only in cover (tall grass, reeds, drifts, cinders).'],
       ['Running and travel',
-        'Hold {run} to run, about twice as fast. Options > Always run makes running the default (then holding {run} walks).\n\nMap > Travel takes you to any town you have already found, from a town or the open road (not from underground).']
+        'Hold {run} to run, about twice as fast. Options > Always run makes it the default (on a keyboard, holding the run key then walks).\n\nMap > Travel takes you to any town you have already found, from a town or the open road (not from underground).']
     ]],
     ['Combat', [
       ['Turns and moving',
@@ -26088,6 +26205,9 @@ window.addEventListener('load', function () {
     coast: [['mackerel', 45, 1], ['flounder', 35, 2], ['boot', 8, 1]],
     north: [['char', 70, 2], ['trout', 20, 2], ['boot', 6, 1]]
   };
+  // sizes, in inches, for the Angler's Log: [smallest, largest]; most catches land near the middle, a few run big
+  D.fishSize = { perch: [6, 15], trout: [9, 26], goldcarp: [12, 30], eel: [16, 44], mudcarp: [10, 28], mackerel: [10, 19], flounder: [8, 22], char: [10, 30] };
+  D.fishRegion = { vale: 'in the Vale\'s rivers and ponds', fen: 'in the fens', coast: 'along the coast', north: 'in the frozen north' };
   D.fishWhere = { brackenford: 'vale', thornwood: 'vale', mill: 'vale', v_road: 'vale', mirefen: 'fen', tidemill: 'fen', saltmere: 'coast', saltpans: 'coast', wreck: 'coast',
     karrow: 'north', frostpass: 'north', falls: 'north', v_snowroad: 'north', highmoor: 'vale', ashfall: 'vale' };
 
