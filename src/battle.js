@@ -118,6 +118,7 @@ B.check = async function () {
 B.run = async function (grp, o) {
   const prevMusic = G.audio.current();
   B.setup(grp, o);
+  if (B.willPlaceBoss && B.willPlaceBoss()) B.bossUnit.unplaced = true;   // off the board until the DM sets it down (B.placeBoss)
   G.audio.sfx('encounter');
   await UI.fade(true, 170);
   G.scene = 'battle'; G.scenePress = null;
@@ -159,6 +160,7 @@ B.run = async function (grp, o) {
     round++; B.round = round;
     if (!G.fast && !G.auto) {                                          // a name plate for a boss, then "Round 2", "Round 3"...
       if (round === 1 && B.boss && B.firstTry && B.placeBoss) await B.placeBoss();
+      if (round === 1 && B.bossUnit) B.bossUnit.unplaced = false;   // (in every case, from the first round on)
       if (round === 1 && B.boss) { const bo = B.c.filter(x => x.side === 1).sort((p, q) => q.maxHp - p.maxHp)[0]; if (bo) { B.banner = { text: bo.name, sub: 'Boss', boss: true, t0: G.time, dur: 2300 }; B.punch = { t: G.time, o: bo, z: 0.1, dur: 2300, hold: 1 }; await G.sleep(2250); } }
       else if (round > 1) { B.banner = { text: 'Round ' + round, sub: B.objNote || null, t0: G.time, dur: 760 }; await G.sleep(700); }
     }

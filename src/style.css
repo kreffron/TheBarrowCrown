@@ -321,15 +321,15 @@ body.nb .win [style*="color"] { filter: brightness(.55) saturate(1.5); }   /* na
 body.nb .win .dim [style*="color"] { filter: none; }
 body.nb .dname [style*="color"], body.nb .dname[style*="color"] { filter: none; }
 /* ...and every other light colour that can land on the paper */
-body.nb .win .ctitle, body.nb .win .hb .hb-hero small { color: #6a5a48; } body.nb .win .ctext, body.nb .win .dhint, body.nb .win .dim.gold, body.nb .win .prow.act .pn, body.nb .win .pcell.act .pn,
-body.nb .win .blog.guide .l1, body.nb .blog.guide .l1, body.nb .win .menu.keys .mr, body.nb .win .keycap .sumhead, body.nb .win .lvpick .lvh, body.nb .win .inspect .in-name, body.nb .win .hb h3, body.nb .win .card.chapter .corn,
+body.nb .win .ctitle, body.nb .hb .hb-hero small { color: #6a5a48; } body.nb .win .ctext, body.nb .win .dhint, body.nb .win .dim.gold, body.nb .win .prow.act .pn, body.nb .win .pcell.act .pn,
+body.nb .blog.guide .l1, body.nb .blog.guide .l1, body.nb .win .menu.keys .mr, body.nb .keycap .sumhead, body.nb .lvpick .lvh, body.nb .inspect .in-name, body.nb .hb h3, body.nb .win .card.chapter .corn,
 body.nb .menu.keys .mr, body.nb .keycap .sumhead { color: #8a3a1a; }
-body.nb .win .clines, body.nb .win .desc, body.nb .win .lvpick .lvd { color: #3a3040; }
-body.nb .win .dnum.ok { color: #2a7a3a; } body.nb .win .dnum.no { color: #a03a2a; } body.nb .win .hb td.up { color: #8a5a00; }
-body.nb .win .prow b, body.nb .win .pb, body.nb .win .pcell .pn, body.nb .win .pcell .pv b, body.nb .win .lvpick .lvn, body.nb .win .card.chapter .ctitle,
+body.nb .win .clines, body.nb .desc, body.nb .lvpick .lvd { color: #3a3040; }
+body.nb .win .dnum.ok { color: #2a7a3a; } body.nb .win .dnum.no { color: #a03a2a; } body.nb .hb td.up { color: #8a5a00; }
+body.nb .win .prow b, body.nb .win .pb, body.nb .win .pcell .pn, body.nb .win .pcell .pv b, body.nb .lvpick .lvn, body.nb .win .card.chapter .ctitle,
 body.nb .pcell .pn, body.nb .pcell .pv b, body.nb .prow b { color: #2a2230; }
 body.nb .pcell.act .pn, body.nb .prow.act .pn { color: #8a3a1a; }
-body.nb .win .cmsg, body.nb .win .menu.journal .mhead.sub, body.nb .win .lvpick .lvt, body.nb .win .lvpick .lvn em, body.nb .win .hb .hb-title, body.nb .win .hb th,
+body.nb .win .cmsg, body.nb .win .menu.journal .mhead.sub, body.nb .lvpick .lvt, body.nb .lvpick .lvn em, body.nb .hb .hb-title, body.nb .hb th,
 body.nb .pcell .pmv, body.nb .menu.journal .mhead.sub { color: #2f4a7a; }
 body.nb .win .qdone { color: #8f826e; } body.nb .pcell .ps em { color: #f6efe0; }
 

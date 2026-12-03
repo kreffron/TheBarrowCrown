@@ -171,7 +171,7 @@ function drawLamp(c) {
 // ================= conditions on the figures =================
 function drawConds(c) {
   const t = G.time;
-  for (const o of B.c) { if (o.gone || o.down || o.px == null || !o.statuses || !o.statuses.length) continue;
+  for (const o of B.c) { if (o.gone || o.unplaced || o.down || o.px == null || !o.statuses || !o.statuses.length) continue;
     const sz = Math.max(0.75, B.pieceSize(o)), x = o.px, top = o.py - 27 * sz, mid = o.py - 13 * sz, ph = o.gx * 7 + o.gy * 3;
     for (const s of o.statuses) { const id = s.id; c.save();
       if (id === 'poison') { c.fillStyle = 'rgba(110,200,80,' + (0.2 + 0.12 * Math.sin(t / 200 + ph)).toFixed(2) + ')'; c.beginPath(); c.ellipse(x, mid, 8 * sz, 13 * sz, 0, 0, 7); c.fill();
@@ -237,15 +237,19 @@ function drawPlace(c) {
   const k = (a - DROP - 200) / LIFT; if (k >= 1) { hand = null; return; }
   drawHand(c, hand.x, land + 2 - (k > 0 ? (land + 60) * k * k : 0), true);
 }
+// Whether the DM will set the boss down this fight: then the boss is kept off the board from the very start
+// (o.unplaced: not drawn, though in the fight in every other way) until the hand puts it down at the first round.
+B.willPlaceBoss = () => !!(on() && B.boss && B.firstTry && B.bossUnit && !G.fast && !G.auto);
 B.placeBoss = async function () {
-  const bo = B.bossUnit; if (!on() || !bo || bo.down || bo.gone) return;
-  for (let i = 0; i < 10 && bo.px == null; i++) await G.sleep(30);
-  if (bo.px == null) return;
-  const sz = B.pieceSize(bo);
+  const bo = B.bossUnit; if (!bo) return;
   try {
-    hand = { img: B.piece(bo.sprite, 3), bw: 20 * sz, bh: 32 * sz, t0: G.time, x: bo.px, y: bo.py }; bo.gone = true;
+    if (!on() || bo.down || bo.gone) return;
+    for (let i = 0; i < 10 && bo.px == null; i++) await G.sleep(30);
+    if (bo.px == null) return;
+    const sz = B.pieceSize(bo);
+    hand = { img: B.piece(bo.sprite, 3), bw: 20 * sz, bh: 32 * sz, t0: G.time, x: bo.px, y: bo.py }; bo.unplaced = true;
     G.audio.sfx('select'); await G.sleep(DROP);
-  } finally { bo.gone = false; }
+  } finally { bo.unplaced = false; }   // whatever happens, the boss ends up on the board
   B.shakeT = G.time; B.shakeAmp = 3; G.audio.sfx('hit');
   if (B.spark) for (let i = 0; i < 3; i++) B.spark(hand ? hand.x + (i - 1) * 6 : bo.px, bo.py, '#c8b890', 8, 30, 500, 10);
   await G.sleep(250);

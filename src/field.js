@@ -435,7 +435,7 @@ Field.draw = function (c) {
     if (th.x < x0 - 1 || th.x > x1 + 1 || th.y < y0 - 1 || th.y > y1 + 1 || !Field.visible(th)) continue;
     if (th.def.hidden && !th.def.pz && !G.flag('sp.' + th.key)) continue;
     const d = th.def, sx = (th.x + th.ox * th.mt) * T - cx, sy = (th.y + th.oy * th.mt) * T - cy;
-    if (d.type === 'npc' || d.type === 'foe') {
+    if (d.type === 'npc' || d.type === 'foe' || d.type === 'roamer') {   // (roamers: the wandering bands, Hunt.spawn)
       if (d.sprite) list.push({ y: sy, s: d.sprite, x: sx, dir: th.dir, f: th.mt > 0 ? (th.mt > 0.5 ? 1 : 2) : 0, a: d.pz === 'beast' && G.flag('pzs.' + th.key) ? 0.7 : d.alpha, th: d.type === 'npc' && !d.ambient ? th : null, hunt: (d.type === 'roamer' || (d.type === 'foe' && !d.noHunt)) ? th : null });
     } else {
       const g = Field.thingGfx(th); if (!g) continue;

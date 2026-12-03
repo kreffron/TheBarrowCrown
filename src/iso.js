@@ -132,7 +132,7 @@
     // boss), the piece whose body is centred nearest the point wins, not just the one in front
     let pb = null, pd = 1e9;
     for (const o of B.c || []) {
-      if (o.gone || o.px == null) continue;
+      if (o.gone || o.unplaced || o.px == null) continue;
       const sz = B.pieceSize(o), d = depth(o.gx + 0.5, o.gy + 0.5) + 0.02, top = o.py - (o.down ? 8 : 29) * sz;
       if (!(d > bd && lx > o.px - 8 * sz && lx < o.px + 8 * sz && ly > top && ly < o.py + 3)) continue;
       const dist = Math.hypot(lx - o.px, ly - (top + o.py) / 2) - d * 1e-3;   // in screen units, so a big piece does not swallow a small one
@@ -351,18 +351,19 @@
       if (B.hangs && B.hangs.has(x + ',' + y)) items.push({ d: d + 0.03, k: 'hang', x, y, kind: B.hangs.get(x + ',' + y) });
     }
     B.seeThru = null;
-    { const cur = (B.ui && B.ui.cur) || B.hoverCell, tg = cur && units.find(o => !o.gone && o.gx === cur.x && o.gy === cur.y && o.px != null);
+    { const cur = (B.ui && B.ui.cur) || B.hoverCell, tg = cur && units.find(o => !o.gone && !o.unplaced && o.gx === cur.x && o.gy === cur.y && o.px != null);
       if (tg) { const box = o => { const sz = B.pieceSize(o); return [o.px - 8 * sz, o.py - 29 * sz, o.px + 8 * sz, o.py + 3]; }, a = box(tg), dt = depth(tg.gx + 0.5, tg.gy + 0.5);
-        for (const o of units) { if (o === tg || o.gone || o.px == null || depth(o.gx + 0.5, o.gy + 0.5) <= dt) continue; const b = box(o);
+        for (const o of units) { if (o === tg || o.gone || o.unplaced || o.px == null || depth(o.gx + 0.5, o.gy + 0.5) <= dt) continue; const b = box(o);
           if (b[0] < a[2] && b[2] > a[0] && b[1] < a[3] && b[3] > a[1]) (B.seeThru || (B.seeThru = new Set())).add(o); } } }
     for (const o of units) {
+      if (o.unplaced) continue;                 // (the boss, until the DM sets it down: B.placeBoss)
       let gx = o.gx, gy = o.gy;
       if (o.anim) { const a = (t - o.anim.t0) / o.anim.per, p = o.anim.path, i = Math.min(p.length - 1, Math.floor(a)), f = Math.min(1, a - i); if (i >= p.length - 1) [gx, gy] = p[p.length - 1]; else { gx = p[i][0] + (p[i + 1][0] - p[i][0]) * f; gy = p[i][1] + (p[i + 1][1] - p[i][1]) * f; } }
       items.push({ d: depth(gx + 0.5, gy + 0.5) + 0.01 + (o.down ? -0.005 : 0), k: 'unit', o });
     }
     items.sort((a, b) => a.d - b.d);
     // tall things in front of a piece (or of the cursor) fade, so nothing is lost behind them
-    const seen = units.filter(o => !o.gone && !o.down).map(o => ({ x: o.px, y: o.py, d: depth(o.gx + 0.5, o.gy + 0.5), h: 30 * B.pieceSize(o) }));
+    const seen = units.filter(o => !o.gone && !o.unplaced && !o.down).map(o => ({ x: o.px, y: o.py, d: depth(o.gx + 0.5, o.gy + 0.5), h: 30 * B.pieceSize(o) }));
     if (ui && ui.cur) { const p = proj(ui.cur.x + 0.5, ui.cur.y + 0.5, Math.max(0, hOf(ui.cur.x, ui.cur.y))); seen.push({ x: p[0], y: p[1], d: depth(ui.cur.x + 0.5, ui.cur.y + 0.5), h: 8 }); }
     const fadeFor = (x, y, tall) => {
       const p = proj(x + 0.5, y + 0.5, Math.max(0, hOf(x, y))), d = depth(x + 0.5, y + 0.5);

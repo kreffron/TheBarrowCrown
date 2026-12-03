@@ -329,15 +329,15 @@ body.nb .win [style*="color"] { filter: brightness(.55) saturate(1.5); }   /* na
 body.nb .win .dim [style*="color"] { filter: none; }
 body.nb .dname [style*="color"], body.nb .dname[style*="color"] { filter: none; }
 /* ...and every other light colour that can land on the paper */
-body.nb .win .ctitle, body.nb .win .hb .hb-hero small { color: #6a5a48; } body.nb .win .ctext, body.nb .win .dhint, body.nb .win .dim.gold, body.nb .win .prow.act .pn, body.nb .win .pcell.act .pn,
-body.nb .win .blog.guide .l1, body.nb .blog.guide .l1, body.nb .win .menu.keys .mr, body.nb .win .keycap .sumhead, body.nb .win .lvpick .lvh, body.nb .win .inspect .in-name, body.nb .win .hb h3, body.nb .win .card.chapter .corn,
+body.nb .win .ctitle, body.nb .hb .hb-hero small { color: #6a5a48; } body.nb .win .ctext, body.nb .win .dhint, body.nb .win .dim.gold, body.nb .win .prow.act .pn, body.nb .win .pcell.act .pn,
+body.nb .blog.guide .l1, body.nb .blog.guide .l1, body.nb .win .menu.keys .mr, body.nb .keycap .sumhead, body.nb .lvpick .lvh, body.nb .inspect .in-name, body.nb .hb h3, body.nb .win .card.chapter .corn,
 body.nb .menu.keys .mr, body.nb .keycap .sumhead { color: #8a3a1a; }
-body.nb .win .clines, body.nb .win .desc, body.nb .win .lvpick .lvd { color: #3a3040; }
-body.nb .win .dnum.ok { color: #2a7a3a; } body.nb .win .dnum.no { color: #a03a2a; } body.nb .win .hb td.up { color: #8a5a00; }
-body.nb .win .prow b, body.nb .win .pb, body.nb .win .pcell .pn, body.nb .win .pcell .pv b, body.nb .win .lvpick .lvn, body.nb .win .card.chapter .ctitle,
+body.nb .win .clines, body.nb .desc, body.nb .lvpick .lvd { color: #3a3040; }
+body.nb .win .dnum.ok { color: #2a7a3a; } body.nb .win .dnum.no { color: #a03a2a; } body.nb .hb td.up { color: #8a5a00; }
+body.nb .win .prow b, body.nb .win .pb, body.nb .win .pcell .pn, body.nb .win .pcell .pv b, body.nb .lvpick .lvn, body.nb .win .card.chapter .ctitle,
 body.nb .pcell .pn, body.nb .pcell .pv b, body.nb .prow b { color: #2a2230; }
 body.nb .pcell.act .pn, body.nb .prow.act .pn { color: #8a3a1a; }
-body.nb .win .cmsg, body.nb .win .menu.journal .mhead.sub, body.nb .win .lvpick .lvt, body.nb .win .lvpick .lvn em, body.nb .win .hb .hb-title, body.nb .win .hb th,
+body.nb .win .cmsg, body.nb .win .menu.journal .mhead.sub, body.nb .lvpick .lvt, body.nb .lvpick .lvn em, body.nb .hb .hb-title, body.nb .hb th,
 body.nb .pcell .pmv, body.nb .menu.journal .mhead.sub { color: #2f4a7a; }
 body.nb .win .qdone { color: #8f826e; } body.nb .pcell .ps em { color: #f6efe0; }
 
@@ -2290,7 +2290,7 @@ Field.draw = function (c) {
     if (th.x < x0 - 1 || th.x > x1 + 1 || th.y < y0 - 1 || th.y > y1 + 1 || !Field.visible(th)) continue;
     if (th.def.hidden && !th.def.pz && !G.flag('sp.' + th.key)) continue;
     const d = th.def, sx = (th.x + th.ox * th.mt) * T - cx, sy = (th.y + th.oy * th.mt) * T - cy;
-    if (d.type === 'npc' || d.type === 'foe') {
+    if (d.type === 'npc' || d.type === 'foe' || d.type === 'roamer') {   // (roamers: the wandering bands, Hunt.spawn)
       if (d.sprite) list.push({ y: sy, s: d.sprite, x: sx, dir: th.dir, f: th.mt > 0 ? (th.mt > 0.5 ? 1 : 2) : 0, a: d.pz === 'beast' && G.flag('pzs.' + th.key) ? 0.7 : d.alpha, th: d.type === 'npc' && !d.ambient ? th : null, hunt: (d.type === 'roamer' || (d.type === 'foe' && !d.noHunt)) ? th : null });
     } else {
       const g = Field.thingGfx(th); if (!g) continue;
@@ -3624,6 +3624,7 @@ B.check = async function () {
 B.run = async function (grp, o) {
   const prevMusic = G.audio.current();
   B.setup(grp, o);
+  if (B.willPlaceBoss && B.willPlaceBoss()) B.bossUnit.unplaced = true;   // off the board until the DM sets it down (B.placeBoss)
   G.audio.sfx('encounter');
   await UI.fade(true, 170);
   G.scene = 'battle'; G.scenePress = null;
@@ -3665,6 +3666,7 @@ B.run = async function (grp, o) {
     round++; B.round = round;
     if (!G.fast && !G.auto) {                                          // a name plate for a boss, then "Round 2", "Round 3"...
       if (round === 1 && B.boss && B.firstTry && B.placeBoss) await B.placeBoss();
+      if (round === 1 && B.bossUnit) B.bossUnit.unplaced = false;   // (in every case, from the first round on)
       if (round === 1 && B.boss) { const bo = B.c.filter(x => x.side === 1).sort((p, q) => q.maxHp - p.maxHp)[0]; if (bo) { B.banner = { text: bo.name, sub: 'Boss', boss: true, t0: G.time, dur: 2300 }; B.punch = { t: G.time, o: bo, z: 0.1, dur: 2300, hold: 1 }; await G.sleep(2250); } }
       else if (round > 1) { B.banner = { text: 'Round ' + round, sub: B.objNote || null, t0: G.time, dur: 760 }; await G.sleep(700); }
     }
@@ -12324,7 +12326,7 @@ const Scenes = G.scenes = {};
     // boss), the piece whose body is centred nearest the point wins, not just the one in front
     let pb = null, pd = 1e9;
     for (const o of B.c || []) {
-      if (o.gone || o.px == null) continue;
+      if (o.gone || o.unplaced || o.px == null) continue;
       const sz = B.pieceSize(o), d = depth(o.gx + 0.5, o.gy + 0.5) + 0.02, top = o.py - (o.down ? 8 : 29) * sz;
       if (!(d > bd && lx > o.px - 8 * sz && lx < o.px + 8 * sz && ly > top && ly < o.py + 3)) continue;
       const dist = Math.hypot(lx - o.px, ly - (top + o.py) / 2) - d * 1e-3;   // in screen units, so a big piece does not swallow a small one
@@ -12543,18 +12545,19 @@ const Scenes = G.scenes = {};
       if (B.hangs && B.hangs.has(x + ',' + y)) items.push({ d: d + 0.03, k: 'hang', x, y, kind: B.hangs.get(x + ',' + y) });
     }
     B.seeThru = null;
-    { const cur = (B.ui && B.ui.cur) || B.hoverCell, tg = cur && units.find(o => !o.gone && o.gx === cur.x && o.gy === cur.y && o.px != null);
+    { const cur = (B.ui && B.ui.cur) || B.hoverCell, tg = cur && units.find(o => !o.gone && !o.unplaced && o.gx === cur.x && o.gy === cur.y && o.px != null);
       if (tg) { const box = o => { const sz = B.pieceSize(o); return [o.px - 8 * sz, o.py - 29 * sz, o.px + 8 * sz, o.py + 3]; }, a = box(tg), dt = depth(tg.gx + 0.5, tg.gy + 0.5);
-        for (const o of units) { if (o === tg || o.gone || o.px == null || depth(o.gx + 0.5, o.gy + 0.5) <= dt) continue; const b = box(o);
+        for (const o of units) { if (o === tg || o.gone || o.unplaced || o.px == null || depth(o.gx + 0.5, o.gy + 0.5) <= dt) continue; const b = box(o);
           if (b[0] < a[2] && b[2] > a[0] && b[1] < a[3] && b[3] > a[1]) (B.seeThru || (B.seeThru = new Set())).add(o); } } }
     for (const o of units) {
+      if (o.unplaced) continue;                 // (the boss, until the DM sets it down: B.placeBoss)
       let gx = o.gx, gy = o.gy;
       if (o.anim) { const a = (t - o.anim.t0) / o.anim.per, p = o.anim.path, i = Math.min(p.length - 1, Math.floor(a)), f = Math.min(1, a - i); if (i >= p.length - 1) [gx, gy] = p[p.length - 1]; else { gx = p[i][0] + (p[i + 1][0] - p[i][0]) * f; gy = p[i][1] + (p[i + 1][1] - p[i][1]) * f; } }
       items.push({ d: depth(gx + 0.5, gy + 0.5) + 0.01 + (o.down ? -0.005 : 0), k: 'unit', o });
     }
     items.sort((a, b) => a.d - b.d);
     // tall things in front of a piece (or of the cursor) fade, so nothing is lost behind them
-    const seen = units.filter(o => !o.gone && !o.down).map(o => ({ x: o.px, y: o.py, d: depth(o.gx + 0.5, o.gy + 0.5), h: 30 * B.pieceSize(o) }));
+    const seen = units.filter(o => !o.gone && !o.unplaced && !o.down).map(o => ({ x: o.px, y: o.py, d: depth(o.gx + 0.5, o.gy + 0.5), h: 30 * B.pieceSize(o) }));
     if (ui && ui.cur) { const p = proj(ui.cur.x + 0.5, ui.cur.y + 0.5, Math.max(0, hOf(ui.cur.x, ui.cur.y))); seen.push({ x: p[0], y: p[1], d: depth(ui.cur.x + 0.5, ui.cur.y + 0.5), h: 8 }); }
     const fadeFor = (x, y, tall) => {
       const p = proj(x + 0.5, y + 0.5, Math.max(0, hOf(x, y))), d = depth(x + 0.5, y + 0.5);
@@ -13060,7 +13063,7 @@ function drawLamp(c) {
 // ================= conditions on the figures =================
 function drawConds(c) {
   const t = G.time;
-  for (const o of B.c) { if (o.gone || o.down || o.px == null || !o.statuses || !o.statuses.length) continue;
+  for (const o of B.c) { if (o.gone || o.unplaced || o.down || o.px == null || !o.statuses || !o.statuses.length) continue;
     const sz = Math.max(0.75, B.pieceSize(o)), x = o.px, top = o.py - 27 * sz, mid = o.py - 13 * sz, ph = o.gx * 7 + o.gy * 3;
     for (const s of o.statuses) { const id = s.id; c.save();
       if (id === 'poison') { c.fillStyle = 'rgba(110,200,80,' + (0.2 + 0.12 * Math.sin(t / 200 + ph)).toFixed(2) + ')'; c.beginPath(); c.ellipse(x, mid, 8 * sz, 13 * sz, 0, 0, 7); c.fill();
@@ -13126,15 +13129,19 @@ function drawPlace(c) {
   const k = (a - DROP - 200) / LIFT; if (k >= 1) { hand = null; return; }
   drawHand(c, hand.x, land + 2 - (k > 0 ? (land + 60) * k * k : 0), true);
 }
+// Whether the DM will set the boss down this fight: then the boss is kept off the board from the very start
+// (o.unplaced: not drawn, though in the fight in every other way) until the hand puts it down at the first round.
+B.willPlaceBoss = () => !!(on() && B.boss && B.firstTry && B.bossUnit && !G.fast && !G.auto);
 B.placeBoss = async function () {
-  const bo = B.bossUnit; if (!on() || !bo || bo.down || bo.gone) return;
-  for (let i = 0; i < 10 && bo.px == null; i++) await G.sleep(30);
-  if (bo.px == null) return;
-  const sz = B.pieceSize(bo);
+  const bo = B.bossUnit; if (!bo) return;
   try {
-    hand = { img: B.piece(bo.sprite, 3), bw: 20 * sz, bh: 32 * sz, t0: G.time, x: bo.px, y: bo.py }; bo.gone = true;
+    if (!on() || bo.down || bo.gone) return;
+    for (let i = 0; i < 10 && bo.px == null; i++) await G.sleep(30);
+    if (bo.px == null) return;
+    const sz = B.pieceSize(bo);
+    hand = { img: B.piece(bo.sprite, 3), bw: 20 * sz, bh: 32 * sz, t0: G.time, x: bo.px, y: bo.py }; bo.unplaced = true;
     G.audio.sfx('select'); await G.sleep(DROP);
-  } finally { bo.gone = false; }
+  } finally { bo.unplaced = false; }   // whatever happens, the boss ends up on the board
   B.shakeT = G.time; B.shakeAmp = 3; G.audio.sfx('hit');
   if (B.spark) for (let i = 0; i < 3; i++) B.spark(hand ? hand.x + (i - 1) * 6 : bo.px, bo.py, '#c8b890', 8, 30, 500, 10);
   await G.sleep(250);
