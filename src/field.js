@@ -95,7 +95,7 @@ Field.notePlaces = function () {
 Field.enter = async function (mapId, at, o) {
   if (B.warmFaces) setTimeout(() => B.warmFaces(), 1500);           // paint the heroes' dialogue faces ahead, while idle
   o = o || {};
-  if (!o.noFade) await UI.fade(true, 200);
+  if (!o.noFade) await UI.warpFade(true, 200);
   Field.load(mapId);
   const p = Field.p; let x = null, y = null, dir = o.dir;
   if (typeof at === 'string') {
@@ -117,8 +117,8 @@ Field.enter = async function (mapId, at, o) {
   const d = Field.map.def;
   G.audio.music(G.D.musicFor ? G.D.musicFor(d) : d.music || null);
   if (!o.noSave) G.save();
-  if (!o.noFade) await UI.fade(false, 200);
-  if (d.name && Field.lastName !== d.name && !o.quiet) UI.toast(d.name);
+  if (!o.noFade) await UI.warpFade(false, 200);
+  if (d.name && Field.lastName !== d.name && !o.quiet && !Field.banner(mapId)) UI.toast(d.name);   // the first time: its name inked in
   Field.lastName = d.name;
   Field.notePlaces();
   if (d.onEnter) await G.run(d.onEnter, {});

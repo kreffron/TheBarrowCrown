@@ -274,3 +274,40 @@ body.touch.side .abtn .pb[data-btn=b] { margin-right: 52px; }
 .greet::after { content: ''; position: absolute; left: calc(50% + var(--tail, 0rem) - 3rem); bottom: -4rem; border: 3rem solid transparent; border-top-color: #2a2230; border-bottom: 0; }
 .greet.out { opacity: 0; }
 .menuopen .greet, .modal .greet { display: none; }
+
+/* a place's name, the first time you arrive (src/placefx.js) */
+.pbanner { position: absolute; left: 50%; top: 40rem; transform: translateX(-50%); z-index: 24; pointer-events: none; text-align: center; padding: 6rem 40rem 7rem; white-space: nowrap;
+  background: radial-gradient(ellipse at center, rgba(14,10,18,.62) 0%, rgba(14,10,18,.45) 45%, rgba(14,10,18,0) 72%); animation: pban 3.6s ease forwards; }
+.pbanner .pn { font-family: Georgia, 'Times New Roman', serif; font-style: italic; font-size: 15rem; color: #f3e8cc; letter-spacing: 0.5rem; text-shadow: 0 1rem 0 rgba(0,0,0,.6); }
+.pbanner .pr { font-family: Georgia, serif; font-size: 5.5rem; color: #cdb98c; letter-spacing: 2.2rem; text-transform: uppercase; margin-top: 2rem; }
+.pbanner .pr::before, .pbanner .pr::after { content: ''; display: inline-block; width: 22rem; height: 0.6rem; background: #cdb98c; vertical-align: middle; margin: 0 6rem; opacity: .7; }
+@keyframes pban { 0% { opacity: 0; filter: blur(2rem); } 18% { opacity: 1; filter: blur(0); } 78% { opacity: 1; } 100% { opacity: 0; } }
+/* ink or candle between maps (src/transitions.js) */
+.transfx { position: absolute; left: 0; top: 0; width: 100%; height: 100%; z-index: 60; pointer-events: none; }
+
+/* the menus on the DM's notebook (option Menu style; body.nb) */
+body.nb .win { background: #efe3c6 linear-gradient(transparent 0, transparent 10.5rem, rgba(110,140,170,.18) 10.5rem, rgba(110,140,170,.18) 11rem) 0 4rem / 100% 11rem;
+  color: #2a2230; border: 1rem solid #5a4630; border-radius: 2rem; box-shadow: 0 0 0 1rem #2a1f16, 2rem 3rem 0 0 rgba(0,0,0,.35), inset 0 0 18rem rgba(120,90,40,.25); }
+body.nb .win::before { content: ''; position: absolute; top: 0; bottom: 0; left: 5rem; width: 0.6rem; background: rgba(190,70,60,.45); pointer-events: none; }
+body.nb .mi .mr, body.nb .dim { color: #6a5a48; } body.nb .gold { color: #8a3a1a; }
+body.nb .mi.sel { background: rgba(150,110,40,.18); } body.nb .mi.sel::before { content: '✎'; color: #8a3a1a; font-size: 7rem; }
+body.nb .mi.dis { color: #857761; } body.nb .mi.dis .mr { color: #93856f; }
+body.nb .mhead { color: #8a3a1a; border-bottom-color: #b9a684; font-family: Georgia, serif; }
+body.nb .mtitle { color: #2f4a7a; border-bottom-color: #b9a684; } body.nb .sumhead, body.nb .dhead, body.nb .blog .l2 { color: #2f4a7a; }
+body.nb .dname { background: #2a1f16; color: #f1e4c4; border-color: #5a4630; font-family: Georgia, serif; font-style: italic; }
+body.nb .dlg .dtext { color: #2a2230; } body.nb .dlg.narr .dtext { color: #4a3a2a; } body.nb .dmore { color: #8a3a1a; }
+body.nb .win [style*="color"] { filter: brightness(.55) saturate(1.5); }   /* names and marks coloured for the dark windows, inked darker on paper */
+body.nb .win .dim [style*="color"] { filter: none; }
+body.nb .dname [style*="color"], body.nb .dname[style*="color"] { filter: none; }
+/* ...and every other light colour that can land on the paper */
+body.nb .win .ctitle, body.nb .win .hb .hb-hero small { color: #6a5a48; } body.nb .win .ctext, body.nb .win .dhint, body.nb .win .dim.gold, body.nb .win .prow.act .pn, body.nb .win .pcell.act .pn,
+body.nb .win .blog.guide .l1, body.nb .blog.guide .l1, body.nb .win .menu.keys .mr, body.nb .win .keycap .sumhead, body.nb .win .lvpick .lvh, body.nb .win .inspect .in-name, body.nb .win .hb h3, body.nb .win .card.chapter .corn,
+body.nb .menu.keys .mr, body.nb .keycap .sumhead { color: #8a3a1a; }
+body.nb .win .clines, body.nb .win .desc, body.nb .win .lvpick .lvd { color: #3a3040; }
+body.nb .win .dnum.ok { color: #2a7a3a; } body.nb .win .dnum.no { color: #a03a2a; } body.nb .win .hb td.up { color: #8a5a00; }
+body.nb .win .prow b, body.nb .win .pb, body.nb .win .pcell .pn, body.nb .win .pcell .pv b, body.nb .win .lvpick .lvn, body.nb .win .card.chapter .ctitle,
+body.nb .pcell .pn, body.nb .pcell .pv b, body.nb .prow b { color: #2a2230; }
+body.nb .pcell.act .pn, body.nb .prow.act .pn { color: #8a3a1a; }
+body.nb .win .cmsg, body.nb .win .menu.journal .mhead.sub, body.nb .win .lvpick .lvt, body.nb .win .lvpick .lvn em, body.nb .win .hb .hb-title, body.nb .win .hb th,
+body.nb .pcell .pmv, body.nb .menu.journal .mhead.sub { color: #2f4a7a; }
+body.nb .win .qdone { color: #8f826e; } body.nb .pcell .ps em { color: #f6efe0; }

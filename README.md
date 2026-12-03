@@ -1032,3 +1032,37 @@ south bridge, Saltmere's north road, Karrow's south road, Highmoor's south gate,
 name the right way too (Karrow: south to Brackenford, south-west to Saltmere; Highmoor: south to Ashfall).
 `tools/regiontest.py` checks every exit and door out of a town or open country against the map (46 of them).
 
+
+## The world answering back (`src/placefx.js`, `src/transitions.js`)
+- **A place's name**, inked in (serif, with its region beneath) the first time you set foot there (`Field.banner`,
+  flag `named.<map>`); not in houses and shops, cutscenes or visions; gone if a menu or a fight opens. Later visits keep
+  the plain toast.
+- **Footprints** in snow, sand, mud, marsh and ash, drawn on the ground layer (under tufts and people), fading over
+  14 s; **dust** off a dirt road; **rings** as you wade the shallows.
+- **Reflections**: anyone at the water's edge, and the trees, walls and fences along it, mirrored and rippling. The
+  bank's square is drawn into a small canvas at its real screen place, so the ground-detail cache keys stay right.
+- **Weather**: puddles on roads in the rain, rain ringing them; a gust now and then (leaves; snow in the north, ash in
+  the Ashlands).
+- The ground parts follow Ground detail; gusts follow Town life. About 1-2 ms a frame.
+- **Between maps** (`Field.enter` → `UI.warpFade`): Options → Transitions: Ink (a wash that spreads and lifts),
+  Candle (the light closes on the party and is snuffed) or Plain. Other fades are untouched, and any plain fade back
+  in clears the overlay.
+- **Menus on the DM's notebook** (Options → Menu style: Notebook, or Classic; `body.nb` in `src/style.css`): ruled
+  parchment, a red margin, ink text, a ✎ cursor. Every colour meant for the dark windows has a paper colour; inline
+  colours are inked darker by a filter.
+
+## The fight as a game on the DM's table (`src/tablefx.js`)
+Diamond board with the table on; nothing here changes a roll or a rule (the dice wrappers draw the same numbers in the
+same order).
+- **Dice**: each attack throws a d20 onto the table in the roller's colours (Runa red, Dask green, Maren ivory and
+  gold, Finch purple, guests blue; the DM's black and red, thrown on his side). It tumbles, bounces and settles on the
+  real roll; a slip shows the sum against the armour (from the attack's own roll line), stamped HIT, MISS or CRIT. On a
+  hit the damage dice follow (d4 to d12, doubled on a critical) and a second slip sums them with whatever the blow
+  added or lost (rage, bonuses, resistance) to the damage really dealt. Saving throws roll too, stamped RESISTS or
+  FAILS. A natural 20 glows and sparks; a natural 1 lands cracked. The guided tutorial's rigged rolls show as rolled.
+- **Scars** (`B.boardMarks`, called by `src/iso.js` after the squares and before the figures): scorch, poison stain,
+  holy light, arrows and knives stuck where they struck, a stone, scuffs, bones where skeletons fell; one of a kind to
+  a square, kept until the fight ends.
+- **The DM's candle**: a warm pool follows whoever's turn it is; the rest of the board dims (less with reduced motion).
+- **Conditions on the figures**: poison, sleep, stun, rattled, rage, blessings and wards, guard, mark, charm, regrowth,
+  taunt, inspiration, weakness.

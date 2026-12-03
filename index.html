@@ -283,6 +283,43 @@ body.touch.side .abtn .pb[data-btn=b] { margin-right: 52px; }
 .greet.out { opacity: 0; }
 .menuopen .greet, .modal .greet { display: none; }
 
+/* a place's name, the first time you arrive (src/placefx.js) */
+.pbanner { position: absolute; left: 50%; top: 40rem; transform: translateX(-50%); z-index: 24; pointer-events: none; text-align: center; padding: 6rem 40rem 7rem; white-space: nowrap;
+  background: radial-gradient(ellipse at center, rgba(14,10,18,.62) 0%, rgba(14,10,18,.45) 45%, rgba(14,10,18,0) 72%); animation: pban 3.6s ease forwards; }
+.pbanner .pn { font-family: Georgia, 'Times New Roman', serif; font-style: italic; font-size: 15rem; color: #f3e8cc; letter-spacing: 0.5rem; text-shadow: 0 1rem 0 rgba(0,0,0,.6); }
+.pbanner .pr { font-family: Georgia, serif; font-size: 5.5rem; color: #cdb98c; letter-spacing: 2.2rem; text-transform: uppercase; margin-top: 2rem; }
+.pbanner .pr::before, .pbanner .pr::after { content: ''; display: inline-block; width: 22rem; height: 0.6rem; background: #cdb98c; vertical-align: middle; margin: 0 6rem; opacity: .7; }
+@keyframes pban { 0% { opacity: 0; filter: blur(2rem); } 18% { opacity: 1; filter: blur(0); } 78% { opacity: 1; } 100% { opacity: 0; } }
+/* ink or candle between maps (src/transitions.js) */
+.transfx { position: absolute; left: 0; top: 0; width: 100%; height: 100%; z-index: 60; pointer-events: none; }
+
+/* the menus on the DM's notebook (option Menu style; body.nb) */
+body.nb .win { background: #efe3c6 linear-gradient(transparent 0, transparent 10.5rem, rgba(110,140,170,.18) 10.5rem, rgba(110,140,170,.18) 11rem) 0 4rem / 100% 11rem;
+  color: #2a2230; border: 1rem solid #5a4630; border-radius: 2rem; box-shadow: 0 0 0 1rem #2a1f16, 2rem 3rem 0 0 rgba(0,0,0,.35), inset 0 0 18rem rgba(120,90,40,.25); }
+body.nb .win::before { content: ''; position: absolute; top: 0; bottom: 0; left: 5rem; width: 0.6rem; background: rgba(190,70,60,.45); pointer-events: none; }
+body.nb .mi .mr, body.nb .dim { color: #6a5a48; } body.nb .gold { color: #8a3a1a; }
+body.nb .mi.sel { background: rgba(150,110,40,.18); } body.nb .mi.sel::before { content: '✎'; color: #8a3a1a; font-size: 7rem; }
+body.nb .mi.dis { color: #857761; } body.nb .mi.dis .mr { color: #93856f; }
+body.nb .mhead { color: #8a3a1a; border-bottom-color: #b9a684; font-family: Georgia, serif; }
+body.nb .mtitle { color: #2f4a7a; border-bottom-color: #b9a684; } body.nb .sumhead, body.nb .dhead, body.nb .blog .l2 { color: #2f4a7a; }
+body.nb .dname { background: #2a1f16; color: #f1e4c4; border-color: #5a4630; font-family: Georgia, serif; font-style: italic; }
+body.nb .dlg .dtext { color: #2a2230; } body.nb .dlg.narr .dtext { color: #4a3a2a; } body.nb .dmore { color: #8a3a1a; }
+body.nb .win [style*="color"] { filter: brightness(.55) saturate(1.5); }   /* names and marks coloured for the dark windows, inked darker on paper */
+body.nb .win .dim [style*="color"] { filter: none; }
+body.nb .dname [style*="color"], body.nb .dname[style*="color"] { filter: none; }
+/* ...and every other light colour that can land on the paper */
+body.nb .win .ctitle, body.nb .win .hb .hb-hero small { color: #6a5a48; } body.nb .win .ctext, body.nb .win .dhint, body.nb .win .dim.gold, body.nb .win .prow.act .pn, body.nb .win .pcell.act .pn,
+body.nb .win .blog.guide .l1, body.nb .blog.guide .l1, body.nb .win .menu.keys .mr, body.nb .win .keycap .sumhead, body.nb .win .lvpick .lvh, body.nb .win .inspect .in-name, body.nb .win .hb h3, body.nb .win .card.chapter .corn,
+body.nb .menu.keys .mr, body.nb .keycap .sumhead { color: #8a3a1a; }
+body.nb .win .clines, body.nb .win .desc, body.nb .win .lvpick .lvd { color: #3a3040; }
+body.nb .win .dnum.ok { color: #2a7a3a; } body.nb .win .dnum.no { color: #a03a2a; } body.nb .win .hb td.up { color: #8a5a00; }
+body.nb .win .prow b, body.nb .win .pb, body.nb .win .pcell .pn, body.nb .win .pcell .pv b, body.nb .win .lvpick .lvn, body.nb .win .card.chapter .ctitle,
+body.nb .pcell .pn, body.nb .pcell .pv b, body.nb .prow b { color: #2a2230; }
+body.nb .pcell.act .pn, body.nb .prow.act .pn { color: #8a3a1a; }
+body.nb .win .cmsg, body.nb .win .menu.journal .mhead.sub, body.nb .win .lvpick .lvt, body.nb .win .lvpick .lvn em, body.nb .win .hb .hb-title, body.nb .win .hb th,
+body.nb .pcell .pmv, body.nb .menu.journal .mhead.sub { color: #2f4a7a; }
+body.nb .win .qdone { color: #8f826e; } body.nb .pcell .ps em { color: #f6efe0; }
+
 </style>
 </head>
 <body>
@@ -1868,7 +1905,7 @@ Field.notePlaces = function () {
 Field.enter = async function (mapId, at, o) {
   if (B.warmFaces) setTimeout(() => B.warmFaces(), 1500);           // paint the heroes' dialogue faces ahead, while idle
   o = o || {};
-  if (!o.noFade) await UI.fade(true, 200);
+  if (!o.noFade) await UI.warpFade(true, 200);
   Field.load(mapId);
   const p = Field.p; let x = null, y = null, dir = o.dir;
   if (typeof at === 'string') {
@@ -1890,8 +1927,8 @@ Field.enter = async function (mapId, at, o) {
   const d = Field.map.def;
   G.audio.music(G.D.musicFor ? G.D.musicFor(d) : d.music || null);
   if (!o.noSave) G.save();
-  if (!o.noFade) await UI.fade(false, 200);
-  if (d.name && Field.lastName !== d.name && !o.quiet) UI.toast(d.name);
+  if (!o.noFade) await UI.warpFade(false, 200);
+  if (d.name && Field.lastName !== d.name && !o.quiet && !Field.banner(mapId)) UI.toast(d.name);   // the first time: its name inked in
   Field.lastName = d.name;
   Field.notePlaces();
   if (d.onEnter) await G.run(d.onEnter, {});
@@ -6634,6 +6671,160 @@ const at1 = Field.afterThings; Field.afterThings = function (c, cx, cy) { if (at
       glow(bx, by, 5, '210,255,140', 0.8 * on); c.fillStyle = 'rgba(240,255,190,' + on + ')'; c.fillRect(bx, by, 1, 1); }
     c.restore();
   };
+})();
+
+/* ===== src/placefx.js ===== */
+/* The world answering back. Drawn around G.gfx.drawTile, G.gfx.drawSprite and Field.afterThings; nothing here moves or
+   blocks anyone.
+   - The name of a place, inked in the first time you set foot there (a page element, so its letters are crisp), with
+     its region beneath. Later visits keep the plain toast.
+   - Footprints in snow, sand, mud, marsh and ash, drawn on the ground (under tufts and people), fading over 14 s; puffs
+     of dust off a dirt road; rings in the shallows as you wade.
+   - Reflections: anyone at the water's edge, and the trees, walls and fences along it, mirrored and rippling.
+   - Weather: puddles on the roads in the rain, with raindrops ringing them; now and then a gust carries leaves across
+     (snow in the north, ash in the Ashlands).
+   The ground parts follow the Ground detail option; the gusts follow Town life. */
+(function () {
+const ds = G.gfx.drawSprite, dt = G.gfx.drawTile;
+const on = () => G.opts.detail !== false, life = () => G.opts.life !== false;
+const H = (a, b) => { let h = (a * 374761393 + b * 668265263) | 0; h = (h ^ (h >>> 13)) * 1274126177; return (h ^ (h >>> 16)) >>> 0; };
+const isWater = id => id === 'water' || id === 'shallows';
+const baseOf = (m, x, y) => { const id = m.t[y] && m.t[y][x]; if (!id) return ''; const td = G.D.tiles[id]; return td && td.base ? (td.base === 'ground' ? m.def.ground : td.base) : id; };
+const GROUNDISH = /^(grass|sand|path|dirt|road|snow|mud|marsh|ash|cobble|tallgrass|flowers|reeds|cattail|shallows|water)$/;
+
+// ---------- the name of a place ----------
+const regionOf = id => { const W = Menu.WORLDMAP; if (!W) return ''; let k = id; for (let i = 0; i < 4 && k; i++) { const r = W.REGIONS.find(r => r.maps.includes(k)); if (r) return r.name; k = W.PARENT[k]; } return ''; };
+Field.banner = function (id) {   // true if it showed: the first time, outside a scene, for a place with a name (not a shop or a house)
+  const d = G.D.maps[id]; if (!d || !d.name || /^v_/.test(id) || G.cine || G.fast || Field.map.indoor || G.flag('named.' + id)) return false;
+  G.setFlag('named.' + id, 1);
+  const el = document.createElement('div'); el.className = 'pbanner'; el.innerHTML = '<div class="pn"></div><div class="pr"></div>';
+  el.firstChild.textContent = d.name; el.lastChild.textContent = regionOf(id); if (!el.lastChild.textContent) el.lastChild.remove();
+  UI.root.appendChild(el); const t0 = Date.now(), iv = setInterval(() => { if ((G.modals && G.modals.length) || G.scene !== 'field' || Date.now() - t0 > 3800) { el.remove(); clearInterval(iv); } }, 100);   // gone if a menu or a fight takes the screen
+  return true;
+};
+
+// ---------- footprints, dust, wading ----------
+const PRINT = { snow: 'rgba(95,115,155,.6)', sand: 'rgba(120,90,50,.55)', mud: 'rgba(40,28,16,.55)', marsh: 'rgba(40,40,20,.5)', ash: 'rgba(30,24,22,.55)' };
+const DIRV = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+let steps = { map: null, prints: new Map(), puffs: [], rings: [], last: null, ringAt: 0 };
+function trackSteps() {
+  const p = Field.p, m = Field.map; if (!p || !m) return;
+  if (steps.map !== m) steps = { map: m, prints: new Map(), puffs: [], rings: [], last: null, ringAt: 0 };
+  const key = p.x + ',' + p.y;
+  if (steps.last && steps.last.key !== key) { const { x, y } = steps.last, g = baseOf(m, x, y);
+    if (PRINT[g]) { steps.prints.set(x + ',' + y, { dir: p.dir, g, t: G.time }); if (steps.prints.size > 60) steps.prints.delete(steps.prints.keys().next().value); }
+    if (/^(path|dirt|road)$/.test(g)) for (let i = 0; i < 3; i++) steps.puffs.push({ x: x * 16 + 8 + (Math.random() - .5) * 6, y: y * 16 + 14, t: G.time + i * 40, vx: (Math.random() - .5) * 0.02 }); }
+  steps.last = { key, x: p.x, y: p.y };
+  const px = Math.round(p.x + (p.tx - p.x) * p.t), py = Math.round(p.y + (p.ty - p.y) * p.t);
+  if ((m.t[py] || [])[px] === 'shallows' && G.time - steps.ringAt > (p.moving ? 260 : 900)) { steps.ringAt = G.time; steps.rings.push({ x: (p.x + (p.tx - p.x) * p.t) * 16 + 8, y: (p.y + (p.ty - p.y) * p.t) * 16 + 14, t: G.time }); }
+  while (steps.puffs.length > 40) steps.puffs.shift(); while (steps.rings.length > 12) steps.rings.shift();
+}
+function drawPrint(c, f, x, y) {   // two feet, along the way and to either side
+  const age = (G.time - f.t) / 14000; if (age >= 1) return false; const [dx, dy] = DIRV[f.dir] || [0, 1], sx = -dy, sy = dx, cx = x + 8, cy = y + 12;
+  c.save(); c.fillStyle = PRINT[f.g]; c.globalAlpha *= 0.9 * (1 - age);
+  for (const [along, side] of [[-4, -1.6], [4, 1.6]]) { const px = cx + dx * along + sx * side, py = cy + dy * along + sy * side; c.beginPath(); c.ellipse(px, py, dx ? 2.2 : 1.3, dx ? 1.3 : 2.2, 0, 0, 7); c.fill(); c.beginPath(); c.arc(px + dx * 2.6, py + dy * 2.6, 0.9, 0, 7); c.fill(); }
+  c.restore(); return true;
+}
+
+// ---------- reflections ----------
+const tmp = document.createElement('canvas'); tmp.width = 16; tmp.height = 16; const tc = tmp.getContext('2d');
+function reflect(c, x, y, t, alpha) {   // tmp upside down below y, a row at a time, rippling
+  for (let r = 0; r < 16; r++) { const off = Math.round(Math.sin(t / 260 + r * 0.9) * (r > 2 ? 1 : 0.4)); c.globalAlpha = alpha * (1 - r / 20); c.drawImage(tmp, 0, 15 - r, 16, 1, x + off, y + r, 16, 1); }
+  c.globalAlpha = 1;
+}
+
+// ---------- the hooks ----------
+const PUDDLE = /^(path|dirt|cobble|road|mud)$/;
+G.gfx.drawTile = function (c, id, x, y, hash) {
+  const r = dt.apply(this, arguments), m = Field.map;
+  if (G.scene !== 'field' || !m || !on() || !Field.view) return r;
+  const mx = Math.round((x + Field.view[0]) / 16), my = Math.round((y + Field.view[1]) / 16), g = baseOf(m, mx, my);
+  if (id !== g && !(isWater(id) && (m.t[my] || [])[mx] === id)) return r;   // only on the ground layer of the square
+  if (steps.map === m && PRINT[g]) { const f = steps.prints.get(mx + ',' + my); if (f && !drawPrint(c, f, x, y)) steps.prints.delete(mx + ',' + my); }
+  if (isWater(id)) {   // what stands on the bank above, mirrored into the water
+    const up = (m.t[my - 1] || [])[mx], td = up && G.D.tiles[up];
+    if (up && !GROUNDISH.test(up) && td && !td.base && !isWater(up)) {
+      tc.setTransform(1, 0, 0, 1, -x, -(y - 16)); tc.clearRect(x, y - 16, 16, 16); dt.call(G.gfx, tc, up, x, y - 16, hash); tc.setTransform(1, 0, 0, 1, 0, 0);
+      c.save(); c.beginPath(); c.rect(x, y, 16, 16); c.clip(); reflect(c, x, y, G.time + mx * 90, 0.36); c.restore(); }
+    if (steps.map === m) for (const k of steps.rings) { const a = (G.time - k.t) / 1100; if (a < 0 || a >= 1 || Math.abs(k.x - (mx * 16 + 8)) > 8 || Math.abs(k.y - 14 - my * 16) > 8) continue;
+      c.strokeStyle = 'rgba(230,245,250,' + (0.7 * (1 - a)).toFixed(2) + ')'; c.lineWidth = 0.8; c.beginPath(); c.ellipse(k.x - Field.view[0], k.y - Field.view[1], 3 + a * 9, 1.2 + a * 3, 0, 0, 7); c.stroke(); } }
+  if (PUDDLE.test(g) && H(mx, my) % 4 === 0 && /rain|storm/.test(Field.wxNow() || '') && !m.indoor) {   // puddles, and the rain ringing them
+    const k = H(my, mx), px = x + 3 + k % 6, py = y + 6 + (k >> 3) % 5, w = 5 + k % 4;
+    c.fillStyle = 'rgba(40,40,30,.25)'; c.beginPath(); c.ellipse(px + w / 2, py + 2.4, w / 2 + 1.6, 2.6, 0, 0, 7); c.fill(); c.fillStyle = 'rgba(96,128,168,.8)'; c.beginPath(); c.ellipse(px + w / 2, py + 2, w / 2 + 1, 2, 0, 0, 7); c.fill();
+    c.fillStyle = 'rgba(210,228,245,.55)'; c.fillRect(px + 1, py + 1, w - 3, 1);
+    const ph = ((G.time + k) % 900) / 900; c.strokeStyle = 'rgba(220,235,250,' + (0.6 * (1 - ph)).toFixed(2) + ')'; c.lineWidth = 0.5; c.beginPath(); c.ellipse(px + 1 + (k % 3), py + 2, 0.5 + ph * 2.2, 0.3 + ph * 0.9, 0, 0, 7); c.stroke(); }
+  return r;
+};
+G.gfx.drawSprite = function (c, name, dir, frame, x, y, scale) {
+  const m = Field.map;
+  if (G.scene === 'field' && m && !scale && on() && Field.view && !Field.hideP) {
+    if (name === Field.leader()) trackSteps();
+    const mx = Math.round((x + Field.view[0]) / 16), my = Math.round((y + Field.view[1]) / 16), below = (m.t[my + 1] || [])[mx], here = (m.t[my] || [])[mx];
+    if (isWater(below) || here === 'shallows') { const wade = here === 'shallows'; tc.setTransform(1, 0, 0, 1, 0, 0); tc.clearRect(0, 0, 16, 16); ds.call(G.gfx, tc, name, dir, frame, 0, 0, 1);
+      c.save(); c.beginPath(); c.rect(x - 4, y + (wade ? 13 : 16), 24, 18); c.clip(); reflect(c, x, y + (wade ? 14 : 16), G.time + mx * 70, wade ? 0.3 : 0.34); c.restore(); }
+  }
+  return ds.apply(this, arguments);
+};
+let gust = { at: 0, next: 0, bits: [] };
+const at0 = Field.afterThings; Field.afterThings = function (c, cx, cy) {
+  if (at0) at0.apply(this, arguments);
+  const m = Field.map; if (!m) return; const t = G.time;
+  if (on() && steps.map === m) for (const d of steps.puffs) { const a = (t - d.t) / 600; if (a < 0 || a >= 1) continue;   // dust off the road
+    c.fillStyle = 'rgba(200,180,140,' + (0.45 * (1 - a)).toFixed(2) + ')'; c.beginPath(); c.arc(d.x - cx + d.vx * (t - d.t) * 16, d.y - cy - a * 4, 1.5 + a * 2.5, 0, 7); c.fill(); }
+  if (life() && !m.indoor && !m.def.dark && !G.fast) {   // a gust: leaves, or snow, or ash, across the screen
+    if (!gust.next) gust.next = t + 6000 + Math.random() * 8000;
+    if (t > gust.next) { gust.next = t + 14000 + Math.random() * 12000; gust.at = t; const g = m.def.ground, kind = g === 'snow' ? 'snow' : g === 'ash' ? 'ash' : 'leaf';
+      gust.bits = Array.from({ length: kind === 'leaf' ? 22 : 34 }, (_, i) => ({ x: -10 - Math.random() * 90, y: 14 + Math.random() * (G.H - 50), s: 0.09 + Math.random() * 0.06, k: Math.random() * 6,
+        c: kind === 'snow' ? '#f4f8ff' : kind === 'ash' ? ['#5a5050', '#8a7a70', '#ffb060'][i % 3] : ['#c8902a', '#a86a20', '#7a9a3a', '#d8b040'][i % 4], kind })); }
+    if (gust.bits.length && t - gust.at < 6000) for (const l of gust.bits) { const a = t - gust.at, x = l.x + a * l.s, y = l.y + Math.sin(a / 220 + l.k) * 6 + a * 0.008; if (x > G.W + 10) continue;
+      c.save(); c.translate(x, y); c.fillStyle = l.c; if (l.kind === 'leaf') { c.rotate(a / 120 + l.k); c.fillRect(-2, -1, 4, 2); c.fillStyle = 'rgba(0,0,0,.25)'; c.fillRect(-2, 0.5, 4, 0.5); } else c.fillRect(0, 0, l.kind === 'snow' ? 1.5 : 1, l.kind === 'snow' ? 1.5 : 1); c.restore(); }
+  }
+};
+})();
+
+/* ===== src/transitions.js ===== */
+/* The way from one map to the next (Field.enter): an ink wash that spreads and lifts, or a circle of candlelight that
+   closes on the party, snuffs out, and opens on the new place. Option 'trans': 'ink' (default), 'candle' or 'plain'
+   (the old fade). Other fades (scenes, fights) keep the plain fade. Any plain fade back in also clears the overlay,
+   so the screen can never be left inked over. */
+(function () {
+let ov = null, oc = null, cover = 0, mode = 'ink';
+const H = (a, b) => { let h = (a * 374761393 + b * 668265263) | 0; h = (h ^ (h >>> 13)) * 1274126177; return (h ^ (h >>> 16)) >>> 0; };
+let blots = null;
+function canvas() {
+  if (ov && ov.parentNode === UI.root) return;
+  ov = document.createElement('canvas'); ov.className = 'transfx'; ov.width = G.W; ov.height = G.H; UI.root.appendChild(ov); oc = ov.getContext('2d');
+}
+function newBlots() { const s = Math.floor(Math.random() * 1e6); blots = Array.from({ length: 14 }, (_, i) => ({ x: (H(i + s, 7) % 1000) / 1000 * G.W, y: (H(7, i + s) % 1000) / 1000 * G.H, d: (H(i + s, i) % 1000) / 1000 * 0.45, r: 0.6 + (H(i + s, 3) % 100) / 100 * 0.6, w: H(i, s) % 7 })); }
+function here() { const p = Field.p; if (!p || !Field.view) return [G.W / 2, G.H / 2]; return [(p.x + (p.tx - p.x) * p.t) * 16 - Field.view[0] + 8, (p.y + (p.ty - p.y) * p.t) * 16 - Field.view[1] + 6]; }
+function paint(u, out) {   // u: 0 clear .. 1 covered
+  oc.clearRect(0, 0, G.W, G.H); if (u <= 0) return;
+  if (mode === 'ink') {
+    for (const b of blots) { const k = Math.max(0, Math.min(1, (u - b.d * (out ? 1 : 0.6)) / (1 - b.d * 0.6))); if (!k) continue; const R = k * k * 260 * b.r;
+      const g = oc.createRadialGradient(b.x, b.y, R * 0.5, b.x, b.y, R); g.addColorStop(0, '#110b12'); g.addColorStop(0.8, 'rgba(24,15,21,.94)'); g.addColorStop(1, 'rgba(70,45,45,0)'); oc.fillStyle = g; oc.beginPath();
+      for (let a = 0; a <= 6.3; a += 0.25) { const rr = R * (0.9 + Math.sin(a * (4 + b.w % 3) + b.x) * 0.06 + Math.sin(a * 9 + b.y) * 0.03); oc.lineTo(b.x + Math.cos(a) * rr, b.y + Math.sin(a) * rr); } oc.fill(); }
+    if (u > 0.97) { oc.fillStyle = '#110b12'; oc.fillRect(0, 0, G.W, G.H); }
+  } else {
+    const [px, py] = here(), R = (1 - u) * 260;
+    oc.fillStyle = '#0d0a10'; oc.beginPath(); oc.rect(0, 0, G.W, G.H); if (R > 0) { oc.moveTo(px + R, py); oc.arc(px, py, R, 0, Math.PI * 2); } oc.fill('evenodd');
+    if (R > 1) { const g = oc.createRadialGradient(px, py, Math.max(0, R - 26), px, py, R); g.addColorStop(0, 'rgba(255,190,90,0)'); g.addColorStop(1, 'rgba(255,170,70,.28)'); oc.fillStyle = g; oc.beginPath(); oc.arc(px, py, R, 0, 7); oc.fill(); }
+    if (out && u > 0.82 && u < 0.99) { const f = (u - 0.82) / 0.17; oc.fillStyle = 'rgba(255,214,120,' + (1 - f).toFixed(2) + ')'; oc.beginPath(); oc.ellipse(px, py - 2, 1.6 * (1 - f) + 0.3, 3 * (1 - f) + 0.5, 0, 0, 7); oc.fill(); }
+    if (out && u >= 0.99) { oc.strokeStyle = 'rgba(180,170,180,.5)'; oc.lineWidth = 0.8; oc.beginPath(); for (let i = 0; i < 10; i++) oc.lineTo(px + Math.sin(i * 0.9 + performance.now() / 200) * 2, py - 2 - i * 1.6); oc.stroke(); }
+  }
+}
+function clear() { cover = 0; if (oc) oc.clearRect(0, 0, G.W, G.H); }
+UI.warpFade = async function (out, ms) {
+  const o = G.opts.trans || 'ink';
+  if (o === 'plain' || G.fast || !UI.root) return UI.fade(out, ms);
+  canvas(); mode = o; if (out) newBlots(); else if (!blots) newBlots();
+  const dur = 340, from = cover, to = out ? 1 : 0, t0 = performance.now();
+  await new Promise(res => { const step = () => { const k = Math.min(1, (performance.now() - t0) / dur); cover = from + (to - from) * (k * k * (3 - 2 * k)); paint(cover, out); if (k < 1) requestAnimationFrame(step); else res(); }; step(); });
+  if (out) await G.sleep(mode === 'candle' ? 160 : 60); else clear();
+};
+// the menus' look: the DM's notebook (default) or the classic blue windows
+G.applyLook = () => document.body.classList.toggle('nb', G.opts.menus !== 'classic');
+const lo = G.loadOpts; G.loadOpts = function () { const r = lo.apply(this, arguments); G.applyLook(); return r; }; G.applyLook();
+const fade0 = UI.fade; UI.fade = function (out) { if (!out) clear(); return fade0.apply(this, arguments); };
 })();
 
 /* ===== src/pieces.js ===== */
@@ -12202,6 +12393,7 @@ const Scenes = G.scenes = {};
       }
     };
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (B.inside(x, y) && !B.high(x, y)) ov(x, y, 0);
+    if (B.boardMarks) B.boardMarks(c, proj);   // what the fight has left on the squares (src/tablefx.js)
     if (B.hangs) for (const k of B.hangs.keys()) { const [x, y] = k.split(',').map(Number), p = proj(x + 0.5, y + 0.5, Math.max(0, hOf(x, y))); c.fillStyle = 'rgba(0,0,0,.25)'; c.beginPath(); c.ellipse(p[0], p[1], HW * 0.6, HH * 0.6, 0, 0, 7); c.fill(); }
 
     // everything that stands up, back to front
@@ -12556,6 +12748,211 @@ const Scenes = G.scenes = {};
     c.restore();
     c.restore();
   };
+})();
+
+/* ===== src/tablefx.js ===== */
+/* The fight as a game on the DM's table (diamond board, table on; nothing here changes a roll or a rule).
+   - Dice: every attack throws a d20 onto the table, in the roller's colours (Runa red, Dask green, Maren ivory and
+     gold, Finch purple; the DM's black and red, rolled on his side of the table). It tumbles face over face, bounces,
+     settles on the real roll; a slip beside it shows the sum against the armour, stamped HIT, MISS or CRIT. On a hit
+     the real damage dice follow, each its own shape (d4 to d12, doubled on a critical), with their sum on a second
+     slip. Saving throws roll too, stamped RESISTS or FAILS. A natural 20 glows and sparks; a natural 1 lands cracked.
+   - Scars: what the fight leaves on the board until it ends, drawn on the squares under the figures (B.boardMarks,
+     called by the board after it paints its squares): scorch where fire burned, a stain of poison, a pale mark of holy
+     light, arrows and knives stuck where they struck, a stone, scuffs where blows landed, bones where skeletons fell.
+   - The DM's candle: a warm pool of light follows whoever's turn it is; the rest of the board dims a little.
+   - Conditions shown on the figures: poison bubbles, a sleeper's Zs, a stunned figure's circling stars, a rattled one's
+     trembling, rage's red glow, a blessing's halo, a mark's crosshair, a charm's hearts, regrowth's pluses, a guard's
+     shimmer, a taunt's anger, inspiration's notes, weakness's sweat. */
+(function () {
+const T = B.table;
+const on = () => T && T.dmOn && T.dmOn() && !G.fast;
+const H = (a, b) => { let h = (a * 374761393 + b * 668265263) | 0; h = (h ^ (h >>> 13)) * 1274126177; return (h ^ (h >>> 16)) >>> 0; };
+
+// ================= dice =================
+const DICE = { runa: ['#8e2a1c', '#f3e6cf'], dask: ['#2c5a3c', '#efe6cc'], maren: ['#ece3cd', '#a0700a'], finch: ['#5a2c6c', '#f1e2f4'], guest: ['#34507a', '#eef0f6'], dm: ['#1c1618', '#d8402c'] };
+const roll = { on: false };
+let depth = 0;
+const colourOf = u => !u ? 'dm' : u.side !== 0 ? 'dm' : DICE[u.id] ? u.id : 'guest';
+function start(u, v) { Object.assign(roll, { on: true, t0: G.time, who: colourOf(u), d20: v, lines: null, stamp: null, dmg: [], dmgBonus: 0, skip: 0, dealt: null, save: false }); }
+const d0 = G.d20; G.d20 = function () { const v = d0.apply(this, arguments); if (depth === 1 && roll.wantD20 && on()) { roll.wantD20 = false; start(roll.user, v); if (roll.skipNext) roll.skip = roll.skipNext; } return v; };
+const r0 = G.roll; G.roll = function (spec, crit) {
+  const m = typeof spec === 'string' && /^(\d+)d(\d+)([+-]\d+)?$/.exec(spec);
+  if (!m || depth !== 1 || !roll.on || !roll.collect) return r0.apply(this, arguments);
+  if (roll.skip > 0) { roll.skip--; return r0.apply(this, arguments); }   // Finch's inspiration die adds to the attack, not the damage
+  let n = +m[1]; if (crit) n *= 2; let t = 0; for (let i = 0; i < n; i++) { const v = G.ri(1, +m[2]); t += v; if (roll.dmg.length < 8) roll.dmg.push({ n: +m[2], v }); }
+  roll.dmgBonus += m[3] ? +m[3] : 0; return t + (m[3] ? +m[3] : 0);
+};
+const att0 = B.attack; B.attack = async function (user, target) {
+  depth++; const top = depth === 1;
+  if (top) { roll.user = user; roll.wantD20 = true; roll.collect = true; roll.skipNext = B.has(user, 'inspired') ? 1 : 0; if (B.rig && B.rig.length && on()) { roll.wantD20 = false; start(user, B.rig[0]); } }
+  try { return await att0.apply(this, arguments); } finally { depth--; if (top) { roll.wantD20 = false; roll.collect = false; } }
+};
+const sv0 = B.save; B.save = function (target, caster, dc) {
+  if (depth > 0 || !on()) return sv0.apply(this, arguments);
+  let v = null; const g = G.d20; G.d20 = function () { v = d0.apply(this, arguments); return v; };
+  let r; try { r = sv0.apply(this, arguments); } finally { G.d20 = g; }
+  if (v != null) { const bonus = target.save + B.mod(target, 'save'), need = dc || 10 + caster.pow; start(target, v);
+    roll.lines = ['save ' + v + (bonus >= 0 ? ' + ' : ' − ') + Math.abs(bonus) + ' = ' + (v + bonus), 'vs ' + need]; roll.stamp = r ? 'RESISTS' : 'FAILS'; roll.stampCol = r ? '#2f4a7a' : '#a8281c'; roll.save = true; }
+  return r;
+};
+// the sum and the verdict come from the attack's own roll line ('d20: 13 + 8 = 21 vs AC 12'): on a miss through the
+// log, on a hit through the blow itself
+function verdict(text, sub, crit) {
+  const k = typeof sub === 'string' && /d20: (\d+) ([+-]) (\d+) = (-?\d+) vs AC (\d+)/.exec(sub);
+  if (!k || !roll.on || roll.lines || roll.save) return; const miss = /miss/i.test(text || ''); crit = crit || /critical/i.test(text || '');
+  roll.lines = [k[1] + ' ' + (k[2] === '-' ? '−' : '+') + ' ' + k[3] + ' = ' + k[4], 'vs AC ' + k[5]]; roll.stamp = miss ? 'MISS' : crit ? 'CRIT' : 'HIT'; roll.stampCol = miss ? '#7a6a5a' : crit ? '#b07800' : '#a8281c';
+}
+const msg0 = B.msg; B.msg = function (text, sub) { verdict(text, sub); return msg0.apply(this, arguments); };
+B.tableRoll = roll;   // (for the tests)
+
+function facets(c, r, flip, col, light) {   // a d20 face-on: a hexagon of facets round a triangle
+  const P = i => { const a = -Math.PI / 2 + i * Math.PI / 3; return [Math.cos(a) * r, Math.sin(a) * r]; };
+  const tri = flip ? [[0, r * 0.62], [r * 0.54, -r * 0.31], [-r * 0.54, -r * 0.31]] : [[0, -r * 0.62], [r * 0.54, r * 0.31], [-r * 0.54, r * 0.31]];
+  const shade = k => 'rgba(' + (k > 0.5 ? '255,255,255,' + ((k - 0.5) * 0.5).toFixed(2) : '0,0,0,' + ((0.5 - k) * 0.6).toFixed(2)) + ')', at = i => tri[flip ? (i + 4) % 3 : Math.floor(((i + 1) % 6) / 2) % 3];
+  c.fillStyle = col; c.beginPath(); for (let i = 0; i < 6; i++) { const p = P(i); i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]); } c.closePath(); c.fill();
+  for (let i = 0; i < 6; i++) { const a = P(i), b = P(i + 1), t1 = at(i); c.fillStyle = shade(light[i]); c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.lineTo(t1[0], t1[1]); c.closePath(); c.fill(); }
+  c.fillStyle = 'rgba(255,255,255,.16)'; c.beginPath(); c.moveTo(tri[0][0], tri[0][1]); c.lineTo(tri[1][0], tri[1][1]); c.lineTo(tri[2][0], tri[2][1]); c.closePath(); c.fill();
+  c.strokeStyle = 'rgba(0,0,0,.45)'; c.lineWidth = 0.5; c.beginPath(); for (let i = 0; i < 6; i++) { const p = P(i), t1 = at(i); c.moveTo(p[0], p[1]); c.lineTo(t1[0], t1[1]); }
+  c.moveTo(tri[0][0], tri[0][1]); c.lineTo(tri[1][0], tri[1][1]); c.lineTo(tri[2][0], tri[2][1]); c.closePath(); c.stroke();
+  c.strokeStyle = 'rgba(20,10,8,.8)'; c.lineWidth = 0.7; c.beginPath(); for (let i = 0; i < 6; i++) { const p = P(i); i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]); } c.closePath(); c.stroke();
+}
+function smallDie(c, n, r, col) {
+  c.fillStyle = col; c.strokeStyle = 'rgba(20,10,8,.85)'; c.lineWidth = 0.6; c.beginPath();
+  if (n === 4) { c.moveTo(0, -r); c.lineTo(r * 0.95, r * 0.7); c.lineTo(-r * 0.95, r * 0.7); }
+  else if (n === 6) c.rect(-r * 0.78, -r * 0.62, r * 1.56, r * 1.4);
+  else if (n === 8) { c.moveTo(0, -r); c.lineTo(r * 0.85, 0); c.lineTo(0, r); c.lineTo(-r * 0.85, 0); }
+  else if (n === 10) { c.moveTo(0, -r); c.lineTo(r * 0.9, -r * 0.1); c.lineTo(0, r); c.lineTo(-r * 0.9, -r * 0.1); }
+  else for (let i = 0; i < 5; i++) { const a = -Math.PI / 2 + i * 1.2566; c.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+  c.closePath(); c.fill(); c.stroke();
+  c.fillStyle = 'rgba(255,255,255,.18)'; c.beginPath(); if (n === 6) c.rect(-r * 0.78, -r * 0.62, r * 1.56, r * 0.35); else { c.moveTo(0, -r); c.lineTo(r * 0.5, -r * 0.2); c.lineTo(-r * 0.5, -r * 0.2); } c.fill();
+  if (n === 8 || n === 10) { c.strokeStyle = 'rgba(0,0,0,.35)'; c.lineWidth = 0.4; c.beginPath(); c.moveTo(-r * 0.85, n === 8 ? 0 : -r * 0.1); c.lineTo(r * 0.85, n === 8 ? 0 : -r * 0.1); c.stroke(); }
+}
+function chit(c, x, y, lines, stamp, stampCol) {   // a slip of paper: the sum, and the verdict stamped on a line of its own
+  c.save(); c.font = '4.6px Georgia, serif'; c.textBaseline = 'top';
+  const sw = stamp ? (c.font = 'bold 5.6px Georgia, serif', c.measureText(stamp).width + 4) : 0; c.font = '4.6px Georgia, serif';
+  const w = Math.max(sw + 6, ...lines.map(l => c.measureText(l).width + 7)), h = 5.6 * lines.length + 4 + (stamp ? 7 : 0);
+  x = Math.max(2, Math.min(G.W - w - 3, x)); y = Math.max(2, y);
+  c.translate(x, y); c.rotate(-0.035); c.fillStyle = 'rgba(0,0,0,.28)'; c.fillRect(1, 1.2, w, h); c.fillStyle = '#f1e6c8'; c.fillRect(0, 0, w, h); c.strokeStyle = 'rgba(90,60,30,.5)'; c.lineWidth = 0.4; c.strokeRect(0, 0, w, h);
+  c.fillStyle = '#2a2230'; lines.forEach((l, i) => c.fillText(l, 3.5, 2.4 + i * 5.6));
+  if (stamp) { c.translate(w - 3, h - 2); c.rotate(-0.12); c.font = 'bold 5.6px Georgia, serif'; c.textAlign = 'right'; c.textBaseline = 'alphabetic'; c.strokeStyle = stampCol; c.fillStyle = stampCol; c.globalAlpha *= 0.85; c.lineWidth = 0.6;
+    c.strokeRect(-sw + 0.5, -5.6, sw, 6.6); c.fillText(stamp, -1.5, -0.4); }
+  c.restore(); return [x, y, w, h];
+}
+const Pq = (x, y) => T.scr(B.isoP(x, y, 0));
+function drawDice(c) {
+  if (!roll.on) return; const life = roll.dmg.length ? 3400 : 2700, a = G.time - roll.t0; if (a > life || !B.N) { roll.on = false; return; }
+  const N = B.N, cs = [[0, 0], [N, 0], [N, N], [0, N]].map(([x, y]) => Pq(x, y)), far = cs.reduce((s, p) => p[1] < s[1] ? p : s), right = cs.reduce((s, p) => p[0] > s[0] ? p : s);
+  const hero = roll.who !== 'dm', rest = hero ? [Math.min(right[0] - 26, 262), Math.min(right[1] + 18, 168)] : [Math.min(right[0] - 34, 258), Math.max(right[1] - 34, 70)];
+  const from = hero ? [rest[0] - 50, rest[1] + 22] : [far[0] + 20, far[1] - 16];
+  const [col, ink] = DICE[roll.who], fade = a > life - 400 ? 1 - (a - (life - 400)) / 400 : 1, T1 = 760;
+  c.save(); c.globalAlpha *= fade;
+  const k = Math.min(1, a / T1), e = 1 - Math.pow(1 - k, 2.2), bounce = k < 1 ? Math.abs(Math.sin(k * Math.PI * 2.5)) * (1 - k) * 16 : 0;
+  const x = from[0] + (rest[0] - from[0]) * e, y = from[1] + (rest[1] - from[1]) * e - bounce, r = 7.2, landed = k >= 1;
+  const wob = landed ? Math.sin((a - T1) / 40) * Math.max(0, 1 - (a - T1) / 260) * 0.12 : 0, spin = landed ? wob : (1 - k) * 11, face = Math.floor(a / 55);
+  const nat20 = roll.d20 === 20, nat1 = roll.d20 === 1;
+  c.fillStyle = 'rgba(0,0,0,' + Math.max(0.1, 0.35 - bounce * 0.01).toFixed(2) + ')'; c.beginPath(); c.ellipse(x + 1.5, rest[1] + 6.5, Math.max(3, 7.5 - bounce * 0.15), 2.4, 0, 0, 7); c.fill();
+  if (landed && nat20) { const g = c.createRadialGradient(x, y, 2, x, y, 22); g.addColorStop(0, 'rgba(255,220,110,.75)'); g.addColorStop(1, 'rgba(255,200,80,0)'); c.fillStyle = g; c.beginPath(); c.arc(x, y, 22, 0, 7); c.fill(); }
+  c.save(); c.translate(x, y); c.rotate(spin);
+  facets(c, r, !landed && face % 2 === 1, nat1 && landed ? '#8a8078' : col, landed ? [0.75, 0.6, 0.35, 0.25, 0.4, 0.65] : [0.3 + (face % 3) * 0.2, 0.7 - (face % 2) * 0.3, 0.5, 0.2 + (face % 4) * 0.12, 0.6, 0.4]);
+  c.rotate(-spin * (landed ? 1 : 0.6)); const shown = landed ? roll.d20 : 1 + (face * 7) % 20;
+  c.fillStyle = nat20 && landed ? '#b07800' : ink; c.font = 'bold ' + (shown > 9 ? 5 : 5.8) + 'px Georgia, serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(String(shown), 0, 0.9);
+  c.font = '2.4px Georgia, serif'; c.globalAlpha *= 0.65;
+  [(shown + 6) % 20 + 1, (shown + 12) % 20 + 1, (shown + 3) % 20 + 1].forEach((v, i) => { const aa = -Math.PI / 2 + Math.PI / 3 + i * 2.094; c.save(); c.translate(Math.cos(aa) * r * 0.62, Math.sin(aa) * r * 0.62); c.rotate(aa + Math.PI / 2); c.fillText(String(v), 0, 0); c.restore(); });
+  c.restore();
+  if (landed && nat1) { c.strokeStyle = '#2a1a14'; c.lineWidth = 0.7; c.beginPath(); c.moveTo(x - 6, y - 4); c.lineTo(x - 1.5, y - 0.5); c.lineTo(x - 3.5, y + 2); c.lineTo(x + 2, y + 6); c.stroke(); }
+  if (landed && nat20) for (let i = 0; i < 8; i++) { const aa = i * 0.785 + a / 300, rr = 10 + ((a - T1) / 30) % 8; c.fillStyle = 'rgba(255,230,140,' + Math.max(0, 1 - (a - T1) / 1400).toFixed(2) + ')'; c.fillRect(x + Math.cos(aa) * rr, y + Math.sin(aa) * rr * 0.7, 1.2, 1.2); }
+  let slip = null;
+  if (landed && a > T1 + 120 && roll.lines) slip = chit(c, x + 10, y - 17, roll.lines, roll.stamp, roll.stampCol);
+  if (roll.dmg.length && a > T1 + 380) { const b = a - (T1 + 380), kk = Math.min(1, b / 520), n = roll.dmg.length;
+    roll.dmg.forEach((d, i) => { const ex = rest[0] - 15 - (i % 4) * 11, ey = rest[1] + 3 + Math.floor(i / 4) * 11, sx = ex - 26, sy = ey + 14, ee = 1 - Math.pow(1 - kk, 2), bb = kk < 1 ? Math.abs(Math.sin(kk * Math.PI * 2)) * (1 - kk) * 8 : 0;
+      const dx = sx + (ex - sx) * ee, dy = sy + (ey - sy) * ee - bb, rot = kk < 1 ? (1 - kk) * 8 + i : (i % 2 ? 0.12 : -0.1);
+      c.save(); c.fillStyle = 'rgba(0,0,0,.3)'; c.beginPath(); c.ellipse(dx + 1, ey + 4.5, 4.5, 1.6, 0, 0, 7); c.fill(); c.translate(dx, dy); c.rotate(rot); smallDie(c, d.n, 4.6, col); c.rotate(-rot);
+      c.fillStyle = ink; c.font = 'bold 4.4px Georgia, serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(String(kk < 1 ? 1 + Math.floor(b / 50 + i) % d.n : d.v), 0, d.n === 4 ? 1.2 : 0.4); c.restore(); });
+    if (kk >= 1) { const sum = roll.dmg.reduce((s, d) => s + d.v, 0), total = roll.dealt != null ? roll.dealt : sum + roll.dmgBonus, bon = total - sum;   // bonuses, rage, resistances: whatever the blow added or lost
+      const line = roll.dmg.map(d => d.v).join(' + ') + (bon ? (bon > 0 ? ' + ' : ' − ') + Math.abs(bon) : '') + ' = ' + total;
+      chit(c, x + 10, slip ? slip[1] + slip[3] + 2 : y + 1, ['damage', line], null); } }
+  c.restore();
+}
+
+// ================= scars on the board =================
+let scars = [], scarsFor = null;
+const fight = () => B.c && B.c.find(u => u.side === 0);   // the fight, known by its first hero's piece (B.c itself is rebuilt as pieces fall)
+const sc = (t, kind) => { if (!on() || !t || t.gx == null) return; if (scarsFor !== fight()) { scars = []; scarsFor = fight(); } if (scars.length > 46) scars.shift();
+  if (/^(stain|scorch|holy|scuff)$/.test(kind) && scars.some(o => o.kind === kind && o.x === t.gx && o.y === t.gy)) return;   // one of a kind to a square
+  scars.push({ x: t.gx, y: t.gy, kind, k: H(t.gx * 31 + scars.length, t.gy * 17 + G.time % 997) % 1000 / 1000 * 6.28 }); };
+const hurt0 = B.hurt; B.hurt = async function (t, dmg, o) {
+  o = o || {}; const src = o.from || B.active, gx = t && t.gx, gy = t && t.gy;
+  if (depth > 0 && roll.on && o.sub) { verdict(o.text, o.sub, o.crit); if (roll.dealt == null) { roll.dealt = dmg; roll.collect = false; } }   // the damage the blow really does
+  const r = await hurt0.apply(this, arguments);
+  if (dmg > 0 && t) { const spot = { gx, gy };
+    if (o.kind === 'fire') sc(spot, 'scorch'); else if (o.kind === 'poison') sc(spot, 'stain'); else if (o.kind === 'holy') sc(spot, 'holy');
+    else if (src && src !== t && depth > 0) { const style = B.hitStyle(src), far = B.dist(src, t) > 1;
+      if (far && style === 'arrow') sc(spot, 'arrow'); else if (far && (style === 'knife' || style === 'hatchet')) sc(spot, 'knife'); else if (far && style === 'stone') sc(spot, 'stone'); else if (!far && H(gx, G.time) % 2) sc(spot, 'scuff'); }
+    if (t.hp <= 0 && t.death === 'bone') sc(spot, 'bones'); }
+  return r;
+};
+B.tableScars = () => scars;   // (for the tests)
+B.boardMarks = function (c, proj) {   // called by the board after its squares, before anything stands on them
+  if (!on() || scarsFor !== fight()) return;
+  for (const s of scars) { const p = proj(s.x + 0.5 + Math.sin(s.k) * 0.16, s.y + 0.5 + Math.cos(s.k) * 0.16, 0); c.save(); c.translate(p[0], p[1]);
+    if (s.kind === 'scorch') { const g = c.createRadialGradient(0, 0, 1, 0, 0, 9); g.addColorStop(0, 'rgba(20,12,8,.7)'); g.addColorStop(0.6, 'rgba(40,22,10,.42)'); g.addColorStop(1, 'rgba(40,22,10,0)'); c.fillStyle = g; c.beginPath(); c.ellipse(0, 0, 10, 5, 0, 0, 7); c.fill();
+      if ((G.time / 300 + s.k) % 3 < 1) { c.fillStyle = '#ff9a40'; c.fillRect(Math.sin(s.k * 3) * 4, -1, 1, 1); } }
+    else if (s.kind === 'stain') { c.fillStyle = 'rgba(90,150,60,.35)'; c.beginPath(); c.ellipse(0, 0, 7, 3.5, s.k, 0, 7); c.fill(); c.fillStyle = 'rgba(70,120,40,.35)'; c.beginPath(); c.ellipse(3, 1, 3, 1.5, 0, 0, 7); c.fill(); }
+    else if (s.kind === 'holy') { c.strokeStyle = 'rgba(255,230,150,.45)'; c.lineWidth = 0.6; c.beginPath(); for (let i = 0; i < 8; i++) { const a = i * 0.785 + s.k; c.moveTo(Math.cos(a) * 2, Math.sin(a) * 1); c.lineTo(Math.cos(a) * 7, Math.sin(a) * 3.5); } c.stroke(); }
+    else if (s.kind === 'arrow' || s.kind === 'knife') { c.rotate(-0.5 + Math.sin(s.k) * 0.3); c.fillStyle = 'rgba(0,0,0,.3)'; c.fillRect(-1, 0, 2, 1);
+      if (s.kind === 'arrow') { c.strokeStyle = '#6a4a2a'; c.lineWidth = 0.9; c.beginPath(); c.moveTo(0, 0); c.lineTo(5, -6); c.stroke(); c.fillStyle = '#e8e0d0'; c.beginPath(); c.moveTo(5, -6); c.lineTo(7.5, -6.5); c.lineTo(5.5, -8.5); c.fill(); }
+      else { c.strokeStyle = '#b8bcc4'; c.lineWidth = 1; c.beginPath(); c.moveTo(0, 0); c.lineTo(2, -3); c.stroke(); c.strokeStyle = '#4a3020'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(2, -3); c.lineTo(3.4, -5.2); c.stroke(); } }
+    else if (s.kind === 'stone') { c.fillStyle = '#8a8478'; c.beginPath(); c.ellipse(0, 0, 1.8, 1.2, 0, 0, 7); c.fill(); c.fillStyle = 'rgba(255,255,255,.3)'; c.fillRect(-1, -1, 1, 0.6); }
+    else if (s.kind === 'bones') { c.fillStyle = '#e6dcc6'; c.strokeStyle = '#8a8070'; c.lineWidth = 0.4; c.beginPath(); c.ellipse(-2, 0, 2.2, 1.8, 0, 0, 7); c.fill(); c.stroke(); c.fillStyle = '#3a3028'; c.fillRect(-3, -0.5, 0.8, 0.8); c.fillRect(-1.6, -0.5, 0.8, 0.8);
+      c.strokeStyle = '#e6dcc6'; c.lineWidth = 1; c.beginPath(); c.moveTo(1, 1); c.lineTo(6, -0.5); c.moveTo(2, -1.5); c.lineTo(5.5, 2); c.stroke(); }
+    else { c.strokeStyle = 'rgba(50,40,30,.3)'; c.lineWidth = 0.6; c.beginPath(); for (let i = 0; i < 3; i++) { c.moveTo(-5 + i * 2, -1 + i); c.lineTo(-1 + i * 2.5, 1.5 + i * 0.5); } c.stroke(); }
+    c.restore(); }
+};
+
+// ================= the DM's candle =================
+let lamp = null;
+function drawLamp(c) {
+  const a = B.active; if (!a || a.px == null || a.down) return; const tx = a.px, ty = a.py - 6;
+  if (!lamp || lamp.c !== B.c) lamp = { c: B.c, x: tx, y: ty }; lamp.x += (tx - lamp.x) * 0.12; lamp.y += (ty - lamp.y) * 0.12;
+  const x = lamp.x, y = lamp.y, f = 1 + Math.sin(G.time / 90) * 0.03 + Math.sin(G.time / 37) * 0.02, R = 150 * f, calm = B.calm && B.calm();
+  const g = c.createRadialGradient(x, y, 18 * f, x, y, R); g.addColorStop(0, 'rgba(8,5,14,0)'); g.addColorStop(0.3, 'rgba(8,5,14,.14)'); g.addColorStop(1, 'rgba(8,5,14,' + (calm ? 0.3 : 0.48) + ')');
+  c.save(); c.fillStyle = g; c.fillRect(-100, -100, 520, 440);
+  c.globalCompositeOperation = 'lighter'; const w = c.createRadialGradient(x, y + 4, 2, x, y + 4, 34 * f); w.addColorStop(0, 'rgba(255,190,110,.26)'); w.addColorStop(1, 'rgba(255,170,90,0)'); c.fillStyle = w; c.beginPath(); c.ellipse(x, y + 4, 38 * f, 22 * f, 0, 0, 7); c.fill(); c.restore();
+}
+
+// ================= conditions on the figures =================
+function drawConds(c) {
+  const t = G.time;
+  for (const o of B.c) { if (o.gone || o.down || o.px == null || !o.statuses || !o.statuses.length) continue;
+    const sz = Math.max(0.75, B.pieceSize(o)), x = o.px, top = o.py - 27 * sz, mid = o.py - 13 * sz, ph = o.gx * 7 + o.gy * 3;
+    for (const s of o.statuses) { const id = s.id; c.save();
+      if (id === 'poison') { c.fillStyle = 'rgba(110,200,80,' + (0.2 + 0.12 * Math.sin(t / 200 + ph)).toFixed(2) + ')'; c.beginPath(); c.ellipse(x, mid, 8 * sz, 13 * sz, 0, 0, 7); c.fill();
+        for (let i = 0; i < 3; i++) { const u = (t / 1400 + i / 3 + ph * 0.1) % 1; c.strokeStyle = 'rgba(150,230,110,' + (1 - u).toFixed(2) + ')'; c.lineWidth = 0.8; c.beginPath(); c.arc(x - 4 + i * 4, mid - u * 17 * sz, 1.3 + u, 0, 7); c.stroke(); } }
+      else if (id === 'asleep') { for (let i = 0; i < 3; i++) { const u = (t / 1800 + i / 3) % 1; c.fillStyle = 'rgba(225,230,255,' + (1 - u).toFixed(2) + ')'; c.strokeStyle = 'rgba(30,30,60,' + (0.6 * (1 - u)).toFixed(2) + ')'; c.lineWidth = 0.8; c.font = 'bold ' + (5.5 + u * 3.5) + 'px Georgia, serif'; c.strokeText('z', x + 4 + u * 7, top - u * 11); c.fillText('z', x + 4 + u * 7, top - u * 11); } }
+      else if (id === 'stunned') { for (let i = 0; i < 3; i++) { const a = t / 260 + i * 2.1, sx = x + Math.cos(a) * 7 * sz, sy = top + 1 + Math.sin(a) * 2.4; c.fillStyle = '#ffe07a'; c.strokeStyle = 'rgba(80,50,0,.7)'; c.lineWidth = 0.4; c.beginPath();
+          for (let j = 0; j < 5; j++) { const b = j * 2.513 - Math.PI / 2; c.lineTo(sx + Math.cos(b) * 2.2, sy + Math.sin(b) * 2.2); c.lineTo(sx + Math.cos(b + 1.256) * 0.95, sy + Math.sin(b + 1.256) * 0.95); } c.closePath(); c.fill(); c.stroke(); } }
+      else if (id === 'rattled') { const j = Math.sin(t / 30) * 0.8; c.strokeStyle = 'rgba(230,220,255,.85)'; c.lineWidth = 0.7; c.beginPath();
+        for (const sg of [-1, 1]) { c.moveTo(x + sg * 8 * sz + sg * j, top + 4); c.lineTo(x + sg * 10.5 * sz + sg * j, top + 6); c.moveTo(x + sg * 8 * sz + sg * j, top + 8.5); c.lineTo(x + sg * 11 * sz + sg * j, top + 8.5); } c.stroke();
+        c.fillStyle = '#bfe0ff'; c.beginPath(); c.ellipse(x + 6 * sz, top + 2, 1, 1.6, 0, 0, 7); c.fill(); }
+      else if (id === 'rage' || id === 'reckless') { const g = c.createRadialGradient(x, o.py - 2, 1, x, o.py - 2, 13 * sz); g.addColorStop(0, 'rgba(255,60,30,' + (0.4 + 0.15 * Math.sin(t / 80)).toFixed(2) + ')'); g.addColorStop(1, 'rgba(255,60,30,0)'); c.fillStyle = g; c.beginPath(); c.ellipse(x, o.py - 2, 13 * sz, 5.5 * sz, 0, 0, 7); c.fill(); }
+      else if (id === 'blessed' || id === 'warded' || id === 'lampward') { c.strokeStyle = 'rgba(255,230,150,' + (0.6 + 0.25 * Math.sin(t / 300)).toFixed(2) + ')'; c.lineWidth = 1; c.beginPath(); c.ellipse(x, top - 3, 5 * sz, 1.6 * sz, 0, 0, 7); c.stroke(); }
+      else if (id === 'guard') { const a = 0.25 + 0.15 * Math.sin(t / 250); c.strokeStyle = 'rgba(160,200,255,' + a.toFixed(2) + ')'; c.lineWidth = 1; c.beginPath(); c.arc(x, mid, 10 * sz, Math.PI * 1.1, Math.PI * 1.9); c.stroke(); }
+      else if (id === 'marked') { c.strokeStyle = 'rgba(255,80,60,.9)'; c.lineWidth = 0.8; const r = 4.5 + Math.sin(t / 200); c.beginPath(); c.arc(x, mid, r, 0, 7);
+        c.moveTo(x - r - 2.5, mid); c.lineTo(x - r + 1.5, mid); c.moveTo(x + r - 1.5, mid); c.lineTo(x + r + 2.5, mid); c.moveTo(x, mid - r - 2.5); c.lineTo(x, mid - r + 1.5); c.stroke(); }
+      else if (id === 'charmed') { for (let i = 0; i < 2; i++) { const u = (t / 1600 + i / 2 + ph * 0.1) % 1, hx = x + (i ? -4 : 4), hy = top - u * 9; c.fillStyle = 'rgba(255,120,175,' + (1 - u).toFixed(2) + ')';
+          c.beginPath(); c.arc(hx - 1.2, hy, 1.5, 0, 7); c.arc(hx + 1.2, hy, 1.5, 0, 7); c.moveTo(hx - 2.6, hy + 0.4); c.lineTo(hx, hy + 3.2); c.lineTo(hx + 2.6, hy + 0.4); c.fill(); } }
+      else if (id === 'regen') { for (let i = 0; i < 2; i++) { const u = (t / 1200 + i / 2) % 1, px = x - 5 + i * 10, py = mid - u * 15; c.fillStyle = 'rgba(140,240,140,' + (1 - u).toFixed(2) + ')'; c.fillRect(px - 1.5, py, 4, 1.2); c.fillRect(px - 0.1, py - 1.4, 1.2, 4); } }
+      else if (id === 'taunt') { const u = 0.7 + 0.3 * Math.sin(t / 120); c.fillStyle = 'rgba(230,60,40,' + u.toFixed(2) + ')'; c.font = 'bold 7px Georgia, serif'; c.textAlign = 'center'; c.fillText('!', x + 7 * sz, top + 2); }
+      else if (id === 'inspired') { const u = (t / 1500 + ph * 0.1) % 1; c.fillStyle = 'rgba(255,220,110,' + (1 - u).toFixed(2) + ')'; c.font = '6px Georgia, serif'; c.fillText('♪', x - 8 - u * 3, top + 4 - u * 9); }
+      else if (id === 'weak') { const u = (t / 1300 + ph * 0.1) % 1; c.fillStyle = 'rgba(170,210,255,' + (1 - u).toFixed(2) + ')'; c.beginPath(); c.ellipse(x - 5 * sz, top + 3 + u * 5, 1, 1.6, 0, 0, 7); c.fill(); }
+      c.restore(); } }
+}
+
+// the order over the board: the candle's dimming, then the conditions on the figures, then the dice on top
+const ib = B.isoBoard; B.isoBoard = function (c) { const r = ib.apply(this, arguments);
+  if (on() && G.opts.tablefx !== false) { drawLamp(c); drawConds(c); drawDice(c); }
+  return r; };
 })();
 
 /* ===== src/menu.js ===== */
@@ -13155,7 +13552,7 @@ Menu.setVol = function (which, d, wrap) {
   if (which === 'sfx' && v) G.audio.sfx('select');
   return Menu.volText(v);
 };
-Menu.OPT_ORDER = [0, 1, 2, 6, 7, 8, 9, 12, 13, 14, 15, 16, 10, 11, 17, 18, 19, 5, 3, 4];   // the Options rows' values, in the order they are listed
+Menu.OPT_ORDER = [0, 1, 2, 6, 7, 8, 9, 12, 13, 14, 15, 16, 10, 11, 17, 18, 19, 20, 21, 5, 3, 4];   // the Options rows' values, in the order they are listed
 Menu.options = async function () {
   let start = 0;
   for (;;) {
@@ -13171,9 +13568,9 @@ Menu.options = async function () {
       title: 'Options', style: Menu.NAV + 'width:164rem;max-height:186rem;', start,   // scrolls, clear of the description box below
       items: [
         { label: 'Music volume', right: Menu.volText(G.volMusic()), value: 0, vol: 'music' }, { label: 'Sound volume', right: Menu.volText(G.volSfx()), value: 1, vol: 'sfx' },
-        { label: 'Text', right: G.opts.textFast ? 'Fast' : 'Normal', value: 2 }, { label: 'Difficulty', right: B.diff().name, value: 6 }, { label: 'Battle board', right: G.opts.bview === 'flat' ? 'Flat' : 'Diamond', value: 7 }, { label: 'Battle speed', right: (B.SPEEDS[G.opts.bspeed || 'fast'] || B.SPEEDS.fast).name, value: 8 }, { label: 'Party chatter', right: B.chatter().name, value: 9 }, { label: 'Enemy health', right: G.opts.foeHp === 'always' ? 'Always' : 'On hover', value: 12 }, { label: 'Battle zoom', right: { auto: 'Auto', on: 'On', off: 'Off' }[G.opts.bzoom || 'auto'], value: 13 }, { label: 'Battle figures', right: G.opts.figures === 'classic' ? 'Classic' : 'Heroic', value: 14 }, { label: 'DM from behind', right: G.opts.dmBack === 'hide' ? 'Hidden' : 'Faint', value: 15 }, { label: 'Board framing', right: G.opts.bclose === false ? 'Wide' : 'Close', value: 16 }, { label: 'Always run', right: G.opts.alwaysRun ? 'On' : 'Off', value: 10 }, { label: 'Interact prompts', right: G.opts.prompts === false ? 'Off' : 'On', value: 11 }, { label: 'Town life', right: G.opts.life === false ? 'Off' : 'On', value: 17 }, { label: 'Day and night', right: G.opts.daynight === false ? 'Off' : 'On', value: 18 }, { label: 'Ground detail', right: G.opts.detail === false ? 'Off' : 'On', value: 19 }, { label: 'Controls', value: 5 }, { label: 'Export save', value: 3 }, { label: 'Import save', value: 4 }
+        { label: 'Text', right: G.opts.textFast ? 'Fast' : 'Normal', value: 2 }, { label: 'Difficulty', right: B.diff().name, value: 6 }, { label: 'Battle board', right: G.opts.bview === 'flat' ? 'Flat' : 'Diamond', value: 7 }, { label: 'Battle speed', right: (B.SPEEDS[G.opts.bspeed || 'fast'] || B.SPEEDS.fast).name, value: 8 }, { label: 'Party chatter', right: B.chatter().name, value: 9 }, { label: 'Enemy health', right: G.opts.foeHp === 'always' ? 'Always' : 'On hover', value: 12 }, { label: 'Battle zoom', right: { auto: 'Auto', on: 'On', off: 'Off' }[G.opts.bzoom || 'auto'], value: 13 }, { label: 'Battle figures', right: G.opts.figures === 'classic' ? 'Classic' : 'Heroic', value: 14 }, { label: 'DM from behind', right: G.opts.dmBack === 'hide' ? 'Hidden' : 'Faint', value: 15 }, { label: 'Board framing', right: G.opts.bclose === false ? 'Wide' : 'Close', value: 16 }, { label: 'Always run', right: G.opts.alwaysRun ? 'On' : 'Off', value: 10 }, { label: 'Interact prompts', right: G.opts.prompts === false ? 'Off' : 'On', value: 11 }, { label: 'Town life', right: G.opts.life === false ? 'Off' : 'On', value: 17 }, { label: 'Day and night', right: G.opts.daynight === false ? 'Off' : 'On', value: 18 }, { label: 'Ground detail', right: G.opts.detail === false ? 'Off' : 'On', value: 19 }, { label: 'Transitions', right: { candle: 'Candle', plain: 'Plain' }[G.opts.trans] || 'Ink', value: 20 }, { label: 'Menu style', right: G.opts.menus === 'classic' ? 'Classic' : 'Notebook', value: 21 }, { label: 'Controls', value: 5 }, { label: 'Export save', value: 3 }, { label: 'Import save', value: 4 }
       ],
-      onSide: (it, d) => it.vol ? Menu.setVol(it.vol, d) : null, onMove: it => side(it.value) || Menu.desc(['Music volume: left and right to set it, 0 to 10.', 'Sound effects volume: left and right to set it.', 'How quickly text and battle messages move.', 'Show a save code you can copy.', 'Load a game from a save code.', 'See and change which keys do what.', 'Easy: enemies have a quarter less health and hit a quarter softer. Hard: a fifth more health, and they hit harder. Change it any time.', G.keyText('Diamond: the battle seen from an angle, with high ground standing up; turn it with {rot_l} and {rot_r} (or the buttons by the board). Flat: straight down. Switch any time, even mid-fight with {bview}.'), 'How quickly fights move: how long each message stays up and how fast pieces move and strike. Routine hits and misses are always quicker, since their numbers pop up over the pieces. Press to skip any message.', 'How often the party talks during a fight, in speech bubbles over their heads. The bubbles never hold up play.', 'Walk at a run without holding the Run key (Shift). With it on, holding Run walks.', 'A small key over whatever you can talk to, search or use when you face it.', 'On hover: an enemy\'s health bar shows only while you point at it or aim at it; otherwise read its wounds. Hurt foes bleed or crack, badly hurt ones darken, and one near death trembles. Always: every bar shows.', 'Auto: on a phone or tablet the board zooms in and follows whoever\'s turn it is (or your aim). On: always. Off: never. The 🔍 button by the board flips it for one fight.', 'Heroic: every figure on the board as a realistic painted miniature. Classic: the earlier, rounder figures with bigger heads.', 'When you turn the diamond board round to the Dungeon Master\'s side of the table. Faint: he and his screen fade to a see-through outline over your shoulder. Hidden: they are left out altogether.', 'How the diamond board is framed in a fight. Close: the camera closes in on the board for bigger squares, with the DM tucked in at the top. Wide: the whole table and room.', 'Townsfolk and animals moving about, greeting you as you pass, and birds and butterflies outdoors. Off keeps the towns still.', 'The day turns to dusk and night as you walk about (a day is 24 minutes), with lit windows and fireflies after dark. Off: always day.', 'Finer ground outside: wavy edges between grass, sand and water, cobbles and ruts, glints on the water, and trees that sway. Off: the plain tiles.'][it.value])
+      onSide: (it, d) => it.vol ? Menu.setVol(it.vol, d) : null, onMove: it => side(it.value) || Menu.desc(['Music volume: left and right to set it, 0 to 10.', 'Sound effects volume: left and right to set it.', 'How quickly text and battle messages move.', 'Show a save code you can copy.', 'Load a game from a save code.', 'See and change which keys do what.', 'Easy: enemies have a quarter less health and hit a quarter softer. Hard: a fifth more health, and they hit harder. Change it any time.', G.keyText('Diamond: the battle seen from an angle, with high ground standing up; turn it with {rot_l} and {rot_r} (or the buttons by the board). Flat: straight down. Switch any time, even mid-fight with {bview}.'), 'How quickly fights move: how long each message stays up and how fast pieces move and strike. Routine hits and misses are always quicker, since their numbers pop up over the pieces. Press to skip any message.', 'How often the party talks during a fight, in speech bubbles over their heads. The bubbles never hold up play.', 'Walk at a run without holding the Run key (Shift). With it on, holding Run walks.', 'A small key over whatever you can talk to, search or use when you face it.', 'On hover: an enemy\'s health bar shows only while you point at it or aim at it; otherwise read its wounds. Hurt foes bleed or crack, badly hurt ones darken, and one near death trembles. Always: every bar shows.', 'Auto: on a phone or tablet the board zooms in and follows whoever\'s turn it is (or your aim). On: always. Off: never. The 🔍 button by the board flips it for one fight.', 'Heroic: every figure on the board as a realistic painted miniature. Classic: the earlier, rounder figures with bigger heads.', 'When you turn the diamond board round to the Dungeon Master\'s side of the table. Faint: he and his screen fade to a see-through outline over your shoulder. Hidden: they are left out altogether.', 'How the diamond board is framed in a fight. Close: the camera closes in on the board for bigger squares, with the DM tucked in at the top. Wide: the whole table and room.', 'Townsfolk and animals moving about, greeting you as you pass, and birds and butterflies outdoors. Off keeps the towns still.', 'The day turns to dusk and night as you walk about (a day is 24 minutes), with lit windows and fireflies after dark. Off: always day.', 'Finer ground outside: wavy edges between grass, sand and water, cobbles and ruts, glints on the water, and trees that sway. Off: the plain tiles.', 'Going from one place to the next. Ink: a wash of ink spreads and lifts. Candle: the light closes on the party and is snuffed. Plain: a fade.', 'Notebook: the menus on the DM\'s ruled paper. Classic: the blue windows.'][it.value])
     });
     if (pick == null) return false;
     start = Menu.OPT_ORDER.indexOf(pick);   // the list's start is a row, the pick a value
@@ -13186,6 +13583,8 @@ Menu.options = async function () {
     else if (pick === 14) { G.opts.figures = G.opts.figures === 'classic' ? 'heroic' : 'classic'; B.clearPieces(); if (Field.hudEl) Field.hud(true); if (G.scene === 'battle' && B.drawTurns) B.drawTurns(); }   // every face repaints: leader bar, turn chips, and (as they open) dialogue and biographies
     else if (pick === 18) G.opts.daynight = G.opts.daynight === false;
     else if (pick === 19) G.opts.detail = G.opts.detail === false;
+    else if (pick === 20) G.opts.trans = { ink: 'candle', candle: 'plain', plain: 'ink' }[G.opts.trans || 'ink'];
+    else if (pick === 21) { G.opts.menus = G.opts.menus === 'classic' ? 'notebook' : 'classic'; G.applyLook(); }
     else if (pick === 17) G.opts.life = G.opts.life === false;
     else if (pick === 16) G.opts.bclose = G.opts.bclose === false ? true : false;
     else if (pick === 15) G.opts.dmBack = G.opts.dmBack === 'hide' ? 'ghost' : 'hide';
@@ -24679,7 +25078,7 @@ window.addEventListener('load', function () {
       ['Journal and map',
         'The journal groups open quests by region. A dot marks a new step; ◆ marks the story. Each quest ticks off the steps done and shows what is next. Completed quests, the chronicles, Biographies (who you have met, growing as the story does), the bestiary, Recent conversations and The last fight are there too.\n\nMap: Area is this place (+ Maren can pray, ♪ Finch can play); Region is the whole land, clouded where you have not been.'],
       ['Options',
-        '· Difficulty: Easy foes are weaker, Hard ones stronger.\n· Battle board: diamond or flat ({bview} switches mid-fight; {rot_l} and {rot_r} turn the diamond).\n· Enemy health: bars on hover or aim, or always.\n· Also: battle figures, DM from behind, board framing, town life, day and night, ground detail.\n· Music and sound: left and right.\n· Battle zoom (phones zoom in), battle and text speed, chatter, always run, interact prompt.']
+        '· Difficulty: Easy foes are weaker, Hard ones stronger.\n· Battle board: diamond or flat ({bview} switches mid-fight; {rot_l} and {rot_r} turn the diamond).\n· Enemy health: bars on hover or aim, or always.\n· Music and sound: left and right.\n· Also: battle zoom (phones zoom in), battle and text speed, chatter, run, prompts, figures, DM from behind, framing, town life, day and night, ground detail, transitions, menu style.']
     ]]
   ];
 })();

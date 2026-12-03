@@ -336,6 +336,7 @@
       }
     };
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (B.inside(x, y) && !B.high(x, y)) ov(x, y, 0);
+    if (B.boardMarks) B.boardMarks(c, proj);   // what the fight has left on the squares (src/tablefx.js)
     if (B.hangs) for (const k of B.hangs.keys()) { const [x, y] = k.split(',').map(Number), p = proj(x + 0.5, y + 0.5, Math.max(0, hOf(x, y))); c.fillStyle = 'rgba(0,0,0,.25)'; c.beginPath(); c.ellipse(p[0], p[1], HW * 0.6, HH * 0.6, 0, 0, 7); c.fill(); }
 
     // everything that stands up, back to front

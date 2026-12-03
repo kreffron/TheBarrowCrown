@@ -139,7 +139,10 @@ async def main():
         await shot('69_morning.png')
 
         # ---------- the game proper ----------
-        await ev("(void Field.exec(() => Field.enter('tavern', {x: 6, y: 3}, {dir: 'up'})), 1)"); await pg.wait_for_timeout(900)
+        await ev("(void Field.exec(() => Field.enter('tavern', {x: 6, y: 3}, {dir: 'up'})), 1)"); await pg.wait_for_timeout(300)
+        for i in range(40):   # the way in (ink or candle) takes a moment
+            if await ev("G.scene === 'field' && Field.map.id === 'tavern' && !G.busy"): break
+            await pg.wait_for_timeout(100)
         await key('e'); await pg.wait_for_timeout(700)
         ok('Bram offers a room after the tutorial', await ev("!!document.querySelector('.choice')"))
         await key('ArrowDown', 2); await key('e'); await until_free()
