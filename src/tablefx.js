@@ -196,6 +196,27 @@ function drawConds(c) {
       c.restore(); } }
 }
 
+// ---------- the DM tallies a win ----------
+// After a victory a scrap of paper slides onto the table: each kind of foe beaten and the XP it brought, inked in one
+// line at a time; a note if the fight was an easy one or the party is at its cap; the XP gained, underlined; the gold; and what
+// was found. It stays while the Victory line waits for a press, then goes. rows: [[label, xp]] (each kind's share of
+// the XP gained, so they add up); o: { note, xp, gold, found }.
+B.tally = function (rows, o) {
+  if (G.fast || !UI.root) return null;
+  const el = UI.el('div', 'tally', '<div class="th">Spoils</div><div class="tl"></div>'), tl = el.querySelector('.tl');
+  UI.root.appendChild(el);
+  const line = (l, n, cls) => { const r = UI.el('div', 'r' + (cls ? ' ' + cls : ''), '<span>' + UI.esc(l) + '</span>' + (n === '' ? '' : '<span class="n"><span class="ink">' + UI.esc(String(n)) + '</span></span>')); tl.appendChild(r); };
+  const steps = rows.map(([l, n]) => () => line(l, n));
+  if (o.note) steps.push(() => line(o.note, '', 'cut'));
+  steps.push(() => line('XP', o.xp, 'tot'));
+  if (o.gold) steps.push(() => line('Gold', o.gold));
+  if (o.found && o.found.length) steps.push(() => line('Found: ' + o.found.join(', '), '', 'found'));
+  let i = 0;
+  const next = () => { if (!el.isConnected || i >= steps.length) return; steps[i++](); G.audio.sfx('move'); setTimeout(next, G.opts.textFast ? 260 : 430); };
+  setTimeout(next, 380);
+  return el;
+};
+
 // ---------- the DM places the boss ----------
 // At the start of a boss fight (first try only), the boss's figure is not on the board: the DM's hand lowers it onto
 // its square, it lands with a knock and a puff of dust, and the hand lifts away as the name plate comes up.

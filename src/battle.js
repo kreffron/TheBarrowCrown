@@ -245,10 +245,11 @@ B.over = function () {
 B.victory = async function (grp) {
   G.audio.music(null); G.audio.sfx('win'); B.quipAny('win');
   B.c.filter(h => h.side === 0 && !h.down && !h.gone).forEach((h, i) => { h.cheerT = G.time + i * 120; h.cheers = 2; if (B.spark && h.px != null) setTimeout(() => B.spark(h.px, h.py - 20, '#ffe07a', 14, 50, 900, 30), i * 120); });
-  let xp = 0, gold = grp.gold || 0; const loot = {};
+  let xp = 0, gold = grp.gold || 0; const loot = {}, kinds = new Map();
   B.c.filter(c => c.side === 1).concat(B.gone || []).forEach(e => {
     if (e.noXp) return;
     xp += e.def.xp || 0;
+    const nm = e.def.name || e.name || '?', k = kinds.get(nm) || [0, 0]; k[0]++; k[1] += e.def.xp || 0; kinds.set(nm, k);   // for the DM's tally
     if (e.def.gold) gold += G.ri(e.def.gold[0], e.def.gold[1]);
     (e.def.loot || []).forEach(l => { if (G.rand() < l[1]) loot[l[0]] = (loot[l[0]] || 0) + 1; });
   });
@@ -266,7 +267,16 @@ B.victory = async function (grp) {
   const where = (!xp ? '' : pr.capped ? 'Level ' + G.S.level + '.' : pr.pct + '% of the way to level ' + pr.next + '.') + (share < 1 && xp ? ' An easy fight for the party now: ' + (share >= 0.5 ? 'half' : share >= 0.25 ? 'a quarter of the' : 'little') + ' experience.' : '');
   const sub = [where, got.length ? 'Found: ' + got.join(', ') + '.' : ''].filter(Boolean).join(' ');
   if (B.table) await B.table.won();
-  await B.msg('Victory!' + (parts.length ? ' ' + parts.join(', ') + '.' : ''), sub || null, true);
+  // the DM's tally: each kind of foe and its XP, any cut, the XP gained, the gold, what was found
+  // each kind's share of the XP actually gained (after the chapter's scale and any cut), so the lines add up to the total
+  const ks = [...kinds.entries()].filter(([, k]) => k[1]), raw = ks.reduce((s, [, k]) => s + k[1], 0), got0 = G.xpGained || 0;
+  const exact = ks.map(([, k]) => raw ? k[1] * got0 / raw : 0), each = exact.map(Math.floor);
+  for (let left = got0 - each.reduce((a, b) => a + b, 0), order = exact.map((v, i) => [v - each[i], i]).sort((a, b) => b[0] - a[0]), j = 0; left > 0 && order.length; left--, j++) each[order[j % order.length][1]]++;
+  const tally = B.tally && (raw || gold || got.length || sp.rare.length) ? B.tally(ks.map(([nm, k], i) => [nm + (k[0] > 1 ? ' ×' + k[0] : ''), each[i]]), {
+    note: pr.capped && raw ? 'The party is at its top level for now' : share < 1 && raw ? 'An easy fight now, so less XP' : '', mul: '', xp: got0, gold,
+    found: got.concat(sp.rare.map(id => G.D.items[id].name)) }) : null;
+  try { await B.msg('Victory!' + (parts.length ? ' ' + parts.join(', ') + '.' : ''), (tally ? where : sub) || null, true); }   // (with the tally showing what was found, the line keeps to the level)
+  finally { if (tally) { tally.classList.add('out'); setTimeout(() => tally.remove(), 300); } }
   for (const id of sp.rare) {
     const it = G.D.items[id], who = (it.for || []).map(h => G.D.classes[h].name).join(', ');
     G.audio.sfx('level');

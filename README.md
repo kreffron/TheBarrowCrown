@@ -1075,6 +1075,11 @@ same order).
 - **Scars** (`B.boardMarks`, called by `src/iso.js` after the squares and before the figures): scorch, poison stain,
   holy light, arrows and knives stuck where they struck, a stone, scuffs, bones where skeletons fell; one of a kind to
   a square, kept until the fight ends.
+- **The DM's tally** (`B.tally`, from `B.victory`): after a win a scrap of lined paper slides onto the table and the
+  DM inks it a line at a time: each kind of foe and its share of the XP gained (so the lines add up), a note if the
+  fight was an easy one or the party is at its level cap, the XP total (double-underlined), the gold, and what was
+  found. It stays while the Victory line waits for a press (that line then keeps to the level progress), then slides
+  away. Skipped in fast mode.
 - **The DM places the boss** (`B.placeBoss`, called from `B.run` before the boss's name plate, first try only): the
   boss's figure is off the board until the DM's sleeve and hand lower it onto its square; it lands with a knock, a
   shake and a puff of dust, and the hand lifts away as the name plate comes up.
