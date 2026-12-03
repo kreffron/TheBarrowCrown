@@ -1096,6 +1096,7 @@ same order).
   off the road and clear of doors and folk where it can be, and never one that would cut off ground; the same square
   every time. `G.D.fishSpots[mapId] = [[x, y]]` pins one by hand. Face the rod and press the interact key; a prompt
   shows. You take the rod off its stand while you fish. The area map marks each spot with a little rod.
+- **The Items list** (`Menu.items`, rows from `Menu.itemRows`) is sorted into sections: Use (menu-usable first, healing first, then battle-only, then supplies), Quest items, To sell, then spare gear under a heading per hero in party order and Charms for anyone. Every line shows its count, quest items included. Spare weapons and armour that `Menu.outgrown` finds worse than what every possible wearer has on say "outgrown", the same test the shops use to sell them.
 - **The Angler's Log** (Journal, once something is caught; `Menu.anglerPage`): each kind of fish in `G.D.catches`, and
   the boot: how many, where the first was caught, the biggest (sizes in inches from `G.D.fishSize`, mostly middling,
   now and then a big one; told as you land it, with "Your biggest yet."). Kinds not yet caught show as ??? with the

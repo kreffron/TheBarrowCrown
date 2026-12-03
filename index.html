@@ -13395,20 +13395,44 @@ Menu.patchUp = async function () {
 };
 
 /* ---------- items ---------- */
+// The bag in sections: things to use, quest items, things to sell, then spare gear by who can wear it (party order,
+// charms for anyone last). Every line carries its count; spare weapons and armour nobody would want say "outgrown"
+// (the same test the shops use to sell them). Things to use lead with what works from the menu, healing first.
+Menu.itemRows = function () {
+  const I = G.D.items, bag = G.S.bag, order = G.S.party.map(m => m.id), out = [];
+  const gear = t => ['weapon', 'armor', 'charm'].indexOf(t);
+  const section = k => { const it = I[k]; return it.fx || it.type === 'supply' ? 0 : it.type === 'key' ? 1 : it.type === 'loot' ? 2 : gear(it.type) >= 0 ? 3 : 4; };
+  const who = it => (it.for || []).slice().sort((a, b) => order.indexOf(a) - order.indexOf(b));
+  const whoRank = it => it.for ? Math.min.apply(null, it.for.map(p => order.indexOf(p) < 0 ? 9 : order.indexOf(p))) : 99;
+  const ids = Object.keys(bag).filter(k => I[k] && bag[k] > 0), defs = Object.keys(I);
+  const useRank = k => (I[k].field ? 0 : I[k].fx ? 1 : 2) * 1000 + defs.indexOf(k);     // menu-usable first, then battle-only, then supplies
+  ids.sort((a, b) => section(a) - section(b) || (section(a) === 0 ? useRank(a) - useRank(b) : 0) || (section(a) === 3 ? whoRank(I[a]) - whoRank(I[b]) || who(I[a]).join().localeCompare(who(I[b]).join()) || gear(I[a].type) - gear(I[b].type) || (I[b].price || 0) - (I[a].price || 0) : 0) || I[a].name.localeCompare(I[b].name));
+  const old = new Set(Menu.outgrown()), heads = ['Use', 'Quest items', 'To sell', null, 'Other'];
+  let last = null;
+  for (const k of ids) {
+    const it = I[k], s = section(k);
+    const head = s === 3 ? (it.for ? 'Gear for ' + who(it).map(p => G.D.classes[p].name).join(' & ') : 'Charms for anyone') : heads[s];
+    if (head !== last) { out.push({ head: true, label: head }); last = head; }
+    out.push({ label: it.name, right: (old.has(k) ? 'outgrown ' : '') + '×' + bag[k], value: k, outgrown: old.has(k) });
+  }
+  return out;
+};
 Menu.items = async function () {
   const I = G.D.items;
-  let start = 0;
+  let start = null;
   for (;;) {
     const hurt = G.S.party.some(m => m.hp < G.stats(m).maxHp);
-    const ids = (hurt ? ['~patch'] : []).concat(Object.keys(G.S.bag));
+    const rows = (hurt ? [{ label: 'Patch up the party', right: '+', value: '~patch' }] : []).concat(Menu.itemRows());
     Menu.pane('');
+    const at = start == null ? -1 : rows.findIndex(r => r.value === start);
     const id = await UI.menu({
-      title: 'Items', style: Menu.LIST, start,
-      items: ids.map(k => k === '~patch' ? { label: 'Patch up the party', right: '+', value: k } : ({ label: I[k].name, right: I[k].type === 'key' ? 'key' : '×' + G.S.bag[k], value: k })),
-      onMove: it => Menu.desc(it.value === '~patch' ? 'Use as few healing draughts as it takes to bring everyone up, cheapest first. You see what it will use before it does.' : Menu.itemText(it.value))
+      title: 'Items', style: Menu.LIST, start: at < 0 ? 0 : at,
+      items: rows,
+      onMove: it => Menu.desc(it.value === '~patch' ? 'Use as few healing draughts as it takes to bring everyone up, cheapest first. You see what it will use before it does.'
+        : Menu.itemText(it.value) + (it.outgrown ? ' Outgrown: everyone who can use it already wears something better, so it is safe to sell.' : ''))
     });
     if (!id) return;
-    start = ids.indexOf(id);
+    start = id;
     if (id === '~patch') { await Menu.patchUp(); continue; }
     const it = I[id];
     if (!it.fx || !it.field) { G.audio.sfx('error'); Menu.desc(it.fx ? 'That only works in battle.' : (it.type === 'key' ? 'You should hang on to that.' : 'Equip it from the Gear menu.')); await G.sleep(800); continue; }
