@@ -32,6 +32,8 @@ A top-down, turn-based fantasy RPG that runs as one web page. Complete: five cha
     python3 tools/journaltest.py       # journal: regions for every quest, steps ticked off, completed list, unread dots
     python3 tools/texttest.py          # text fits its boxes (prompts, descriptions, battle log); quips keep the story's voice
     python3 tools/uitest.py            # real input: the tutorial skill check played with clicks only; Quit to title and Continue
+    python3 tools/continuetest.py      # reload and Continue / Load Game with each transition style, computer and phone: no black screen
+    python3 tools/fishtest.py          # a fishing rod on every sizable body of water, reachable, never in the way; facing it fishes
     python3 tools/qoltest.py           # interact prompt, running, gear comparisons, the dialogue log, patching up
     python3 tools/monkeytest.py [seed] [steps]   # random keys and clicks at normal speed: tutorial, six places, a fight; fails on any error or a stopped game loop
 

@@ -29,6 +29,8 @@ function paint(u, out) {   // u: 0 clear .. 1 covered
 }
 function clear() { cover = 0; if (oc) oc.clearRect(0, 0, G.W, G.H); }
 UI.warpFade = async function (out, ms) {
+  // coming in while the plain black fade is still up (something faded out the old way): lift that one instead
+  if (!out && UI.fader && UI.fader.style.opacity === '1') { clear(); return UI.fade(false, ms); }
   const o = G.opts.trans || 'ink';
   if (o === 'plain' || G.fast || !UI.root) return UI.fade(out, ms);
   canvas(); mode = o; if (out) newBlots(); else if (!blots) newBlots();

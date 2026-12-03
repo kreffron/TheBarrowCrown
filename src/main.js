@@ -66,7 +66,9 @@ Title.show = async function () {
     else if (pick === 'code') { s = await Menu.codeBox('import'); if (s) { const n = save ? await G.pickSlot('new', 'tmenu wide') : 1; if (!n) continue; G.slot = n; } }
     if (s) {
       await UI.fade(true, 300); t.remove(); Title.leave(); G.S = G.upgradeSave(s);
-      await Field.exec(() => Field.enter(s.map, { x: s.x, y: s.y }, { dir: s.dir, noSave: true }));
+      // the screen is already black from the plain fade above: arrive under it, then lift that same fade
+      // (Field.enter's own ink transition would come in under it and leave the black over the field)
+      await Field.exec(async () => { await Field.enter(s.map, { x: s.x, y: s.y }, { dir: s.dir, noSave: true, noFade: true }); await UI.fade(false, 300); });
       return;
     }
   }
