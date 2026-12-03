@@ -152,8 +152,8 @@
       '#...k............#',
       '#..jAl.......Ag..#',
       '#...p............#',
-      '#.X......V..f..A.#',
-      '#.U...o.hV.......#',
+      '#.X.....V...f..A.#',
+      '#.U...o.h........#',
       '########x#########'
     ],
     things: {
@@ -166,7 +166,7 @@
       v: { type: 'npc', sprite: 'vosk', if: 'cs.vosk', unless: 'vosksGone', dir: 'left', script: [['run', 'tutBrannoc']] },
       w: { type: 'npc', sprite: 'bruiser', if: 'cs.vosk', unless: 'vosksGone', dir: 'left', script: [['say', 'Vosk Bruiser', 'Brannoc says you are leaving. So you are leaving.']] },
       y: { type: 'npc', sprite: 'bruiser', if: 'cs.vosk', unless: 'vosksGone', dir: 'left', script: [['say', 'Vosk Bruiser', '...Is that the smith in the corner? Nobody said anything about the smith.']] },
-      h: { type: 'npc', sprite: 'halda', if: 'cs.halda', unless: 'joined', dir: 'up' },
+      h: { type: 'npc', sprite: 'halda', if: 'cs.halda', unless: 'joined', dir: 'up', under: 'rug' },   // (on the runner to the door)
       e: { type: 'obj', gfx: 'barrel', script: [['run', 'tutCask']] },
       o: { type: 'obj', gfx: 'coatstand', gfxIf: ['vosksGone', 'coatEmpty'], script: [['run', 'tutCoat']] },
             b: {

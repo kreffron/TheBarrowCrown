@@ -6,6 +6,8 @@
    bird's shadow, gulls and a jumping fish at Saltmere. Drawn around G.gfx.drawSprite and Field.afterThings; option
    life: false turns it off. Nothing here moves anyone: it is all drawing. */
 (function () {
+// where the view was when each flying thing set off across it (bird shadow, gulls), so they cross the ground, not the screen
+const SKY = {};
 const NP = { has: () => G.opts.life !== false };
 const Hn = (a, b) => { let n = Math.imul((a | 0) * 374761393 + (b | 0) * 668265263, 1); n = Math.imul(n ^ (n >>> 13), 1274126177); return (n ^ (n >>> 16)) >>> 0; };
 const nameH = s => { let h = 7; for (const ch of String(s)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return h >>> 0; };
@@ -174,10 +176,13 @@ const at1 = Field.afterThings; Field.afterThings = function (c, cx, cy) { if (at
     let n = 0; for (let yy = 0; yy < m.h && n < 6; yy++) for (let xx = 0; xx < m.w && n < 6; xx++) if (m.t[yy][xx] === 'flowers' && Hn(xx, yy) % 3 === 0) { const [x, y] = S(xx, yy); if (x < -20 || x > G.W + 20 || y < -20 || y > G.H + 20) continue; n++;
       const ph = t / 700 + xx, bx = x + 8 + Math.sin(ph) * 7, by = y + 2 + Math.cos(ph * 1.7) * 4, open = Math.sin(t / 60 + xx) > 0, col = ['#f0e070', '#e8e8f8', '#e890d0'][Hn(xx, 5) % 3]; c.fillStyle = col; c.fillRect(bx - (open ? 2 : 1), by, open ? 2 : 1, 2); c.fillRect(bx + 1, by, open ? 2 : 1, 2); c.fillStyle = '#2a2020'; c.fillRect(bx, by, 1, 2); }
     // a bird's shadow crossing the ground
-    { const p = (t / 7000) % 1, bx = -40 + p * (G.W + 80), by = 40 + p * 90, w = Math.sin(t / 120) * 2; c.fillStyle = 'rgba(10,20,10,.22)'; c.beginPath(); c.moveTo(bx - 7, by - w); c.quadraticCurveTo(bx, by + 2, bx + 7, by - w); c.lineTo(bx, by + 3); c.closePath(); c.fill(); }
+    // (its path is pinned to the ground where the view was when it set off, so walking does not drag it along)
+    { const lap = Math.floor(t / 7000), p = (t / 7000) % 1; if (!SKY.bird || SKY.bird.lap !== lap || SKY.bird.map !== m.id) SKY.bird = { lap, map: m.id, cx, cy };
+      const bx = -40 + p * (G.W + 80) + SKY.bird.cx - cx, by = 40 + p * 90 + SKY.bird.cy - cy, w = Math.sin(t / 120) * 2; c.fillStyle = 'rgba(10,20,10,.22)'; c.beginPath(); c.moveTo(bx - 7, by - w); c.quadraticCurveTo(bx, by + 2, bx + 7, by - w); c.lineTo(bx, by + 3); c.closePath(); c.fill(); }
     if (Field.p) drawWild(c, m, S, t);
     if (/saltmere/.test(m.id)) { // gulls on the wind, and a fish jumping
-      for (let i = 0; i < 3; i++) { const p = ((t / 9000) + i * 0.33) % 1, gx = G.W + 20 - p * (G.W + 60), gy = 30 + i * 22 + Math.sin(t / 900 + i) * 6, f = Math.sin(t / 150 + i) * 2; c.strokeStyle = '#f4f4f4'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(gx - 5, gy - f); c.quadraticCurveTo(gx - 2, gy - 3, gx, gy); c.quadraticCurveTo(gx + 2, gy - 3, gx + 5, gy - f); c.stroke(); }
+      for (let i = 0; i < 3; i++) { const q = (t / 9000) + i * 0.33, lap = Math.floor(q), p = q % 1, k = 'gull' + i; if (!SKY[k] || SKY[k].lap !== lap || SKY[k].map !== m.id) SKY[k] = { lap, map: m.id, cx, cy };
+        const gx = G.W + 20 - p * (G.W + 60) + SKY[k].cx - cx, gy = 30 + i * 22 + Math.sin(t / 900 + i) * 6 + SKY[k].cy - cy, f = Math.sin(t / 150 + i) * 2; c.strokeStyle = '#f4f4f4'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(gx - 5, gy - f); c.quadraticCurveTo(gx - 2, gy - 3, gx, gy); c.quadraticCurveTo(gx + 2, gy - 3, gx + 5, gy - f); c.stroke(); }
       const jp = (t % 3000) / 3000; if (jp < 0.3) { let wx = null, wy = null; for (let yy = Math.floor(cy / 16) + 3; yy < m.h && wx == null; yy++) for (let xx = Math.floor(cx / 16) + 4; xx < m.w; xx++) if (m.t[yy][xx] === 'water') { wx = xx; wy = yy; break; }
         if (wx != null) { const [x, y] = S(wx + 2, wy + 1), a = jp / 0.3, fy = y + 8 - Math.sin(a * Math.PI) * 9; c.fillStyle = '#c8d0d8'; c.save(); c.translate(x + 4 + a * 8, fy); c.rotate(-0.8 + a * 1.6); c.fillRect(-3, -1, 6, 2); c.fillRect(3, -2, 1, 4); c.restore(); c.fillStyle = 'rgba(255,255,255,.7)'; c.fillRect(x, y + 9, 3, 1); c.fillRect(x + 12, y + 9, 3, 1); } } } }
   if (NP.has(6) && Field.p && !still() && !Field.p.moving) { // a word as you stop by
