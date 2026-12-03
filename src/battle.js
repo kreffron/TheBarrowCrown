@@ -133,6 +133,7 @@ B.run = async function (grp, o) {
     B.c.forEach(c => { if (c.side === 0 && !c.down) B.addStatus(c, 'blessed', 3); }); B.refresh();
     await B.msg("Brother's Lantern burns up bright. The party is Blessed.");
   }
+  if (G.S.meal && B.mealStart && !B.guide) await B.mealStart();   // the camp pot's meal (src/pastimes.js)
   if (G.flag('inspireNext') && !B.brawl) {                       // the last of Finch's crowd still singing in their heads
     G.setFlag('inspireNext', 0); B.c.forEach(c => { if (c.side === 0 && !c.down) B.addStatus(c, 'inspired', 9); }); B.refresh();
     await B.msg("Finch's last song is still going round everyone's head. The party is Inspired.");
@@ -157,6 +158,7 @@ B.run = async function (grp, o) {
   while (!result) {
     round++; B.round = round;
     if (!G.fast && !G.auto) {                                          // a name plate for a boss, then "Round 2", "Round 3"...
+      if (round === 1 && B.boss && B.firstTry && B.placeBoss) await B.placeBoss();
       if (round === 1 && B.boss) { const bo = B.c.filter(x => x.side === 1).sort((p, q) => q.maxHp - p.maxHp)[0]; if (bo) { B.banner = { text: bo.name, sub: 'Boss', boss: true, t0: G.time, dur: 2300 }; B.punch = { t: G.time, o: bo, z: 0.1, dur: 2300, hold: 1 }; await G.sleep(2250); } }
       else if (round > 1) { B.banner = { text: 'Round ' + round, sub: B.objNote || null, t0: G.time, dur: 760 }; await G.sleep(700); }
     }

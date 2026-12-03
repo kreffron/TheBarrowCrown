@@ -59,7 +59,7 @@ G.cmd = async function (c, ctx) {
       break;
     }
     case 'tableEnd': {                                                 // ['tableEnd', chapter]  the chapter's end at the DM's table (data/ch9_world/table_ends.js)
-      const d = G.D.tableEnds[c[1]], notes = G.D.chronicle.filter(e => G.cond(e[0]) && (e[2] || 1) === c[1]).map(e => e[1]);
+      const d = G.D.tableEnds[c[1]], notes = G.D.chronicle.filter(e => G.cond(e[0]) && (e[2] || 1) === c[1]).map(e => e[1]).concat(G.deedNotes ? G.deedNotes(c[1]) : []);
       if (G.fast || G.opts.table === false || !d) { await UI.card('What you chose', '', notes); if (d) await UI.card('Coming next', d.card); break; }
       const ln = d.lines.find(l => G.cond(l[0]));
       await G.playAnim('chapterEnd', { ch: c[1], title: d.title, sub: d.sub, place: d.place, next: d.next, notes, line: ln ? ln[1] : d.fallback });

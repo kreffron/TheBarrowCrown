@@ -320,6 +320,18 @@ body.nb .win .cmsg, body.nb .win .menu.journal .mhead.sub, body.nb .win .lvpick 
 body.nb .pcell .pmv, body.nb .menu.journal .mhead.sub { color: #2f4a7a; }
 body.nb .win .qdone { color: #8f826e; } body.nb .pcell .ps em { color: #f6efe0; }
 
+/* pastimes (src/pastimes.js): the fishing line's window, and the game of Bones */
+.fishbox { left: 50%; transform: translateX(-50%); bottom: 10rem; min-width: 150rem; z-index: 30; text-align: center; padding: 4rem 8rem; }
+.fishbox .ft { font-size: 7.5rem; line-height: 10rem; }
+.fishbox canvas { display: block; width: 120rem; height: 15rem; margin: 3rem auto 0; }
+.bonesbox { left: 50%; top: 50%; transform: translate(-50%, -50%); width: 196rem; z-index: 30; padding: 5rem 8rem 6rem; text-align: center; }
+.bonesbox .bh { font-family: Georgia, serif; font-style: italic; font-size: 9rem; margin-bottom: 2rem; }
+.bonesbox canvas { display: block; width: 180rem; height: 84rem; margin: 0 auto; }
+.bonesbox .bb { display: flex; justify-content: center; gap: 14rem; margin-top: 3rem; }
+.bonesbox .bbtn { padding: 1rem 10rem; border: 1rem solid currentColor; border-radius: 2rem; cursor: pointer; font-size: 8rem; opacity: .75; }
+.bonesbox .bbtn.sel { opacity: 1; background: rgba(150,110,40,.22); } .bonesbox .bbtn.dim { opacity: .35; }
+.bonesbox .bt { font-size: 7rem; min-height: 9rem; margin-top: 3rem; }
+
 </style>
 </head>
 <body>
@@ -3233,7 +3245,7 @@ G.cmd = async function (c, ctx) {
       break;
     }
     case 'tableEnd': {                                                 // ['tableEnd', chapter]  the chapter's end at the DM's table (data/ch9_world/table_ends.js)
-      const d = G.D.tableEnds[c[1]], notes = G.D.chronicle.filter(e => G.cond(e[0]) && (e[2] || 1) === c[1]).map(e => e[1]);
+      const d = G.D.tableEnds[c[1]], notes = G.D.chronicle.filter(e => G.cond(e[0]) && (e[2] || 1) === c[1]).map(e => e[1]).concat(G.deedNotes ? G.deedNotes(c[1]) : []);
       if (G.fast || G.opts.table === false || !d) { await UI.card('What you chose', '', notes); if (d) await UI.card('Coming next', d.card); break; }
       const ln = d.lines.find(l => G.cond(l[0]));
       await G.playAnim('chapterEnd', { ch: c[1], title: d.title, sub: d.sub, place: d.place, next: d.next, notes, line: ln ? ln[1] : d.fallback });
@@ -3527,6 +3539,7 @@ B.run = async function (grp, o) {
     B.c.forEach(c => { if (c.side === 0 && !c.down) B.addStatus(c, 'blessed', 3); }); B.refresh();
     await B.msg("Brother's Lantern burns up bright. The party is Blessed.");
   }
+  if (G.S.meal && B.mealStart && !B.guide) await B.mealStart();   // the camp pot's meal (src/pastimes.js)
   if (G.flag('inspireNext') && !B.brawl) {                       // the last of Finch's crowd still singing in their heads
     G.setFlag('inspireNext', 0); B.c.forEach(c => { if (c.side === 0 && !c.down) B.addStatus(c, 'inspired', 9); }); B.refresh();
     await B.msg("Finch's last song is still going round everyone's head. The party is Inspired.");
@@ -3551,6 +3564,7 @@ B.run = async function (grp, o) {
   while (!result) {
     round++; B.round = round;
     if (!G.fast && !G.auto) {                                          // a name plate for a boss, then "Round 2", "Round 3"...
+      if (round === 1 && B.boss && B.firstTry && B.placeBoss) await B.placeBoss();
       if (round === 1 && B.boss) { const bo = B.c.filter(x => x.side === 1).sort((p, q) => q.maxHp - p.maxHp)[0]; if (bo) { B.banner = { text: bo.name, sub: 'Boss', boss: true, t0: G.time, dur: 2300 }; B.punch = { t: G.time, o: bo, z: 0.1, dur: 2300, hold: 1 }; await G.sleep(2250); } }
       else if (round > 1) { B.banner = { text: 'Round ' + round, sub: B.objNote || null, t0: G.time, dur: 760 }; await G.sleep(700); }
     }
@@ -12949,9 +12963,44 @@ function drawConds(c) {
       c.restore(); } }
 }
 
+// ---------- the DM places the boss ----------
+// At the start of a boss fight (first try only), the boss's figure is not on the board: the DM's hand lowers it onto
+// its square, it lands with a knock and a puff of dust, and the hand lifts away as the name plate comes up.
+let hand = null;
+function drawHand(c, x, yTop, open) {      // the DM's sleeve and hand, reaching in from above
+  c.save(); c.fillStyle = '#1e1824'; c.beginPath(); c.moveTo(x - 9, -20); c.lineTo(x + 9, -20); c.lineTo(x + 8, yTop - 6); c.lineTo(x - 8, yTop - 6); c.closePath(); c.fill();
+  c.fillStyle = '#2a2234'; c.fillRect(x - 9, yTop - 9, 18, 4);
+  c.fillStyle = '#d6b49a'; c.strokeStyle = '#7a5040'; c.lineWidth = 0.7; c.beginPath(); c.ellipse(x, yTop, 7, 5.5, 0, 0, 7); c.fill(); c.stroke();
+  const sp = open ? 4 : 1.5; c.beginPath(); c.moveTo(x - 5, yTop + 2); c.lineTo(x - 3 - sp, yTop + 10); c.lineTo(x - 1 - sp, yTop + 10); c.lineTo(x - 2, yTop + 3); c.fill(); c.stroke();
+  c.beginPath(); c.moveTo(x + 4, yTop + 2); c.lineTo(x + 2 + sp, yTop + 10); c.lineTo(x + 4 + sp, yTop + 10); c.lineTo(x + 6, yTop + 2); c.fill(); c.stroke();
+  c.restore();
+}
+const DROP = 1000, LIFT = 700;
+function drawPlace(c) {
+  if (!hand) return; const a = G.time - hand.t0, land = hand.y - hand.bh + 3;
+  if (a < DROP) { const k = a / DROP, e = 1 - Math.pow(1 - k, 3), y = -hand.bh - 20 + (land + hand.bh + 20) * e - Math.sin(k * Math.PI) * 4;
+    c.drawImage(hand.img, hand.x - hand.bw / 2, y, hand.bw, hand.bh); drawHand(c, hand.x, y + 2, false); return; }
+  const k = (a - DROP - 200) / LIFT; if (k >= 1) { hand = null; return; }
+  drawHand(c, hand.x, land + 2 - (k > 0 ? (land + 60) * k * k : 0), true);
+}
+B.placeBoss = async function () {
+  const bo = B.bossUnit; if (!on() || !bo || bo.down || bo.gone) return;
+  for (let i = 0; i < 10 && bo.px == null; i++) await G.sleep(30);
+  if (bo.px == null) return;
+  const sz = B.pieceSize(bo);
+  try {
+    hand = { img: B.piece(bo.sprite, 3), bw: 20 * sz, bh: 32 * sz, t0: G.time, x: bo.px, y: bo.py }; bo.gone = true;
+    G.audio.sfx('select'); await G.sleep(DROP);
+  } finally { bo.gone = false; }
+  B.shakeT = G.time; B.shakeAmp = 3; G.audio.sfx('hit');
+  if (B.spark) for (let i = 0; i < 3; i++) B.spark(hand ? hand.x + (i - 1) * 6 : bo.px, bo.py, '#c8b890', 8, 30, 500, 10);
+  await G.sleep(250);
+};
+
 // the order over the board: the candle's dimming, then the conditions on the figures, then the dice on top
 const ib = B.isoBoard; B.isoBoard = function (c) { const r = ib.apply(this, arguments);
   if (on() && G.opts.tablefx !== false) { drawLamp(c); drawConds(c); drawDice(c); }
+  if (hand) drawPlace(c);
   return r; };
 })();
 
@@ -13406,6 +13455,7 @@ Menu.journal = async function () {
     if (Object.keys(G.S.foes || {}).length) items.push({ label: 'Bestiary', value: '~beast' });
     if (places.some(p => p.found && p.kind === 'pray')) items.push({ label: "Maren's prayers", value: '~pray' });
     if (places.some(p => p.found && p.kind === 'busk')) items.push({ label: "Finch's stages", value: '~busk' });
+    if (Object.keys(G.S.deeds || {}).length) items.push({ label: 'Deeds', right: String(Object.keys(G.S.deeds).length), value: '~deeds' });
     return items;
   };
   const show = v => {
@@ -13415,6 +13465,7 @@ Menu.journal = async function () {
     if (v === '~beast') { Menu.pane('<div class="sumhead">Bestiary</div><div class="dim">Everything you have fought, what it is, and what hurts it.</div>', 'journal'); return; }
     if (v === '~talk') { Menu.pane('<div class="sumhead">Recent conversations</div><div class="dim">The last ' + G.S.dlog.length + ' lines said, newest first, and the choices you made. Open it to read back.</div>', 'journal'); return; }
     if (v === '~done') { Menu.pane('<div class="sumhead">Completed</div><div class="dim">' + done.length + ' quests done. Open the list to read them back, step by step.</div>', 'journal'); return; }
+    if (v === '~deeds') { Menu.pane(Menu.deedsPage(), 'journal'); return; }
     if (v === '~pray' || v === '~busk') { Menu.pane(Menu.placesPage(v.slice(1)), 'journal'); return; }
     if (v.indexOf('~chron') === 0) {
       const n = +v.slice(6), lines = G.D.chronicle.filter(e => G.cond(e[0]) && (e[2] || 1) === n).map(e => e[1]);
@@ -13919,7 +13970,6 @@ Menu.shop = async function (shopId) {
   const where = (def, ch) => { for (let y = 0; y < def.rows.length; y++) { const x = def.rows[y].indexOf(ch); if (x >= 0) return [x, y]; } return null; };
   const known = () => Object.keys(G.S.seen || {}).filter(id => G.D.maps[id]);
   const nameOf = id => (G.D.maps[id] && G.D.maps[id].name) || id;
-  const rgb = (a, d) => 'rgb(' + a.map(v => Math.max(0, Math.min(255, v + (d || 0)))).join(',') + ')';
   // The visible exits of the current map: [{ x, y, to, edge }].
   function exits() {
     const m = Field.map, out = [];
@@ -13930,44 +13980,163 @@ Menu.shop = async function (shopId) {
     }
     return out;
   }
-  function label(c, text, x, y, col) {
-    c.font = 'bold 15px ui-monospace, Menlo, Consolas, monospace';
-    const w = c.measureText(text).width + 8;
-    x = Math.max(2, Math.min(W - w - 2, x - w / 2)); y = Math.max(2, Math.min(H - 20, y));
-    c.fillStyle = 'rgba(10,10,24,.85)'; c.fillRect(x, y, w, 19); c.strokeStyle = col; c.lineWidth = 1; c.strokeRect(x + 0.5, y + 0.5, w - 1, 18);
-    c.fillStyle = col; c.textAlign = 'left'; c.textBaseline = 'top'; c.fillText(text, x + 4, y + 2);
+  /* ---------- the area map: the current place as an inked page of the DM's notebook ----------
+     Only the squares walked so far are drawn, and the drawing fades out at their edge. Ground gets a wash and a little
+     stipple; water an inked double shore; woods one scalloped mass with trees drawn into it; buildings and rock are
+     hatched. Exits are red arrows (named once you have been there), doors a small mark, and the party stands where it
+     is as four tiny miniatures. The page is drawn once per visit to the screen (it is not cheap) and cached. */
+  const R = (a, b) => { let h = (a * 374761393 + b * 668265263) | 0; h = (h ^ (h >>> 13)) * 1274126177; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+  const PAPER = '#f0e4c6';
+  function kind(m, t) {
+    const td = G.D.tiles[t] || {}, base = td.base === 'ground' ? m.def.ground : (td.base || t);
+    if (/^(water|ice|deepwater|sea|lake|river)$/.test(t) || /water/.test(t) && td.solid) return 'water';
+    if (/shallow/.test(t)) return 'shallow';
+    if (/^(tree|bush|deadtree|snowtree)$/.test(t)) return 'tree'; if (/pine/.test(t)) return 'pine';
+    if (/roof|timber|window|stonewall|stonewin|wall|house|tower|banner|niche/.test(t)) return 'house'; if (/fence/.test(t)) return 'fence';
+    if (/path|dirt|road|cobble|bridge|boardwalk|plank/.test(t) || /path|dirt|road|cobble/.test(base)) return 'path';
+    if (/rock|boulder|cliff|mound/.test(t)) return 'rock'; if (td.solid) return 'solid';
+    return /sand/.test(base) ? 'sand' : /marsh|mud|reeds|cattail/.test(base) ? 'marsh' : /snow/.test(base) ? 'snow' : /ash/.test(base) ? 'ash'
+      : /stone|floor|wood|board|tile|carpet|flag|brick|cave|crypt/.test(base) ? 'floor' : 'grass';
   }
+  const sheetLayer = () => { const cv = document.createElement('canvas'); cv.width = W; cv.height = H; return [cv, cv.getContext('2d')]; };
+  // a soft copy of a layer: shrunk and grown back with smoothing (a blur that works in every browser)
+  function soften(cv, k) {
+    const sw = Math.max(8, Math.round(W / k)), sh = Math.max(8, Math.round(H / k)), sm = document.createElement('canvas'); sm.width = sw; sm.height = sh;
+    const s = sm.getContext('2d'); s.imageSmoothingEnabled = true; s.drawImage(cv, 0, 0, sw, sh);
+    const [ov, o] = sheetLayer(); o.imageSmoothingEnabled = true; o.drawImage(sm, 0, 0, W, H); return ov;
+  }
+  // circles at each square, so a set of squares reads as one rounded shape
+  function blob(c, cells, g, r, col) { c.fillStyle = col; c.beginPath(); for (const [x, y] of cells) { const cx = g.ox + (x + 0.5) * g.cell, cy = g.oy + (y + 0.5) * g.cell; c.moveTo(cx + r, cy); c.arc(cx, cy, r, 0, 7); } c.fill(); }
+  // a smooth shape over a set of squares, with a clean (inked) edge: squares, softened, then cut back sharp
+  function shape(cells, g, grow) {
+    const [mv, m] = sheetLayer(); m.fillStyle = '#fff'; m.fillRect(0, 0, W, H); m.fillStyle = '#000';
+    for (const [x, y] of cells) m.fillRect(g.ox + x * g.cell - grow, g.oy + y * g.cell - grow, g.cell + grow * 2, g.cell + grow * 2);
+    const sv = soften(mv, Math.max(2, g.cell * 0.4)), sc = sv.getContext('2d'), id = sc.getImageData(0, 0, W, H), px = id.data;
+    for (let i = 0; i < px.length; i += 4) { const a = Math.max(0, Math.min(255, (150 - px[i]) * 7)); px[i] = px[i + 1] = px[i + 2] = 0; px[i + 3] = a; }
+    sc.putImageData(id, 0, 0); return sv;
+  }
+  function paint(d, mask, col) { const [lv, l] = sheetLayer(); l.fillStyle = col; l.fillRect(0, 0, W, H); l.globalCompositeOperation = 'destination-in'; l.drawImage(mask, 0, 0); d.drawImage(lv, 0, 0); }
+  function paper(c, dark) {
+    c.fillStyle = dark ? '#e4d4ae' : PAPER; c.fillRect(0, 0, W, H);
+    for (let i = 0; i < 1400; i++) { c.fillStyle = 'rgba(110,80,40,' + (0.015 + R(i, 3) * 0.045).toFixed(3) + ')'; c.fillRect(R(i, 1) * W, R(i, 2) * H, 1 + R(i, 4) * 2.5, 1); }
+    c.strokeStyle = 'rgba(120,90,50,.10)'; c.lineWidth = 1; c.beginPath(); c.moveTo(W / 2 + 0.5, 0); c.lineTo(W / 2 + 0.5, H); c.stroke();   // the fold
+    const g = c.createRadialGradient(W / 2, H / 2, H * 0.35, W / 2, H / 2, W * 0.72); g.addColorStop(0, 'rgba(120,90,40,0)'); g.addColorStop(1, 'rgba(110,75,30,' + (dark ? '.4' : '.28') + ')'); c.fillStyle = g; c.fillRect(0, 0, W, H);
+  }
+  function lab(c, s, x, y, col, size) {
+    c.font = 'italic ' + size + 'px Georgia, serif'; const w = c.measureText(s).width + 8; x = Math.max(12, Math.min(W - w - 12, x - w / 2)); y = Math.max(16, Math.min(H - 14, y));
+    c.fillStyle = 'rgba(240,228,198,.88)'; c.beginPath(); c.roundRect(x, y - size * 0.75, w, size * 1.25, 3); c.fill(); c.fillStyle = col; c.textBaseline = 'middle'; c.textAlign = 'left'; c.fillText(s, x + 4, y - size * 0.12);
+  }
+  const regionOf = id => { let k = id; for (let i = 0; i < 4 && k; i++) { const r = REGIONS.find(r => r.maps.includes(k)); if (r) return r.name; k = PARENT[k]; } return ''; };
+  // the drawing itself: everything walked so far, on its own sheet (cached per map and per what has been seen)
+  function sheet(m, bits, g) {
+    const seen = (x, y) => x >= 0 && y >= 0 && x < m.w && y < m.h && bits[y * m.w + x];
+    const at = {}, all = [];
+    for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) { if (!seen(x, y)) continue; const k = kind(m, m.t[y][x]); (at[k] = at[k] || []).push([x, y]); all.push([x, y]); }
+    const [dv, d] = sheetLayer(), cell = g.cell, ox = g.ox, oy = g.oy, same = (x, y, k) => seen(x, y) && kind(m, m.t[y][x]) === k;
+    const wash = { grass: 'rgba(120,150,80,.20)', sand: 'rgba(210,170,90,.22)', marsh: 'rgba(120,120,70,.22)', snow: 'rgba(255,255,255,.35)', ash: 'rgba(80,70,70,.18)', floor: 'rgba(150,135,110,.16)' };
+    for (const k of Object.keys(wash)) if (at[k]) blob(d, at[k], g, cell * 0.75, wash[k]);
+    for (const [x, y] of all) { const k = kind(m, m.t[y][x]), X = ox + x * cell, Y = oy + y * cell;
+      if (k === 'grass' && R(x, y) < 0.35) { d.strokeStyle = 'rgba(70,90,40,.45)'; d.lineWidth = 0.6; const sx = X + R(y, x) * cell, sy = Y + R(x + 7, y) * cell; d.beginPath(); d.moveTo(sx - 1.2, sy); d.lineTo(sx - 0.4, sy - 2); d.moveTo(sx, sy); d.lineTo(sx, sy - 2.4); d.moveTo(sx + 1.2, sy); d.lineTo(sx + 0.4, sy - 2); d.stroke(); }
+      else if (k === 'sand') for (let i = 0; i < 3; i++) { d.fillStyle = 'rgba(140,100,50,.45)'; d.fillRect(X + R(x * 3 + i, y) * cell, Y + R(x, y * 3 + i) * cell, 0.8, 0.8); }
+      else if (k === 'marsh' && R(x, y) < 0.5) { d.strokeStyle = 'rgba(60,70,40,.6)'; d.lineWidth = 0.6; const sx = X + cell / 2, sy = Y + cell * 0.7; d.beginPath(); d.moveTo(sx - 2.5, sy); d.lineTo(sx + 2.5, sy); d.moveTo(sx, sy); d.lineTo(sx, sy - 3); d.moveTo(sx - 1.5, sy); d.lineTo(sx - 2.3, sy - 2.4); d.moveTo(sx + 1.5, sy); d.lineTo(sx + 2.3, sy - 2.4); d.stroke(); }
+      else if (k === 'floor' && cell >= 6 && R(x, y) < 0.3) { d.strokeStyle = 'rgba(90,75,55,.28)'; d.lineWidth = 0.5; d.strokeRect(X + 1.5, Y + 1.5, cell - 3, cell - 3); } }
+    // water: an inked shore, a second line inside it, a blue wash and wave strokes
+    const wet = (at.water || []).concat(at.shallow || []);
+    if (wet.length) {
+      paint(d, shape(wet, g, 1.3), 'rgba(35,50,80,.92)'); const inner = shape(wet, g, 0.1); paint(d, inner, PAPER); paint(d, inner, 'rgba(110,160,205,.30)');
+      // the second line: the same shape shrunk evenly inward (an erosion: kept only where it still covers when nudged each way)
+      const erode = r => { const [ev, e] = sheetLayer(); e.drawImage(inner, 0, 0); e.globalCompositeOperation = 'destination-in'; for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; e.drawImage(inner, Math.cos(a) * r, Math.sin(a) * r); } return ev; };
+      if (cell >= 5) { paint(d, erode(2.6), 'rgba(60,100,150,.6)'); const deep = erode(3.4); paint(d, deep, PAPER); paint(d, deep, 'rgba(80,130,185,.40)'); }
+      // wave strokes on a loose grid of their own (so they read the same at any scale), kept inside the shore
+      const [wv, w] = sheetLayer(); w.strokeStyle = 'rgba(30,60,110,.5)'; w.lineWidth = 0.7; w.beginPath();
+      for (let y = 6, r = 0; y < H; y += 9, r++) for (let x = (r % 2) * 8 + 2; x < W; x += 16) { const jx = x + (R(x, y) - 0.5) * 5, jy = y + (R(y, x) - 0.5) * 3; w.moveTo(jx, jy); w.quadraticCurveTo(jx + 2, jy - 1.6, jx + 3.5, jy); w.quadraticCurveTo(jx + 5, jy + 1.6, jx + 7, jy); }
+      w.stroke(); w.globalCompositeOperation = 'destination-in'; w.drawImage(shape(wet, g, -1.2), 0, 0); d.drawImage(wv, 0, 0);
+    }
+    // roads: inked edges, a pale bed, a dashed middle
+    if (at.path) { const seg = (w, col, dash) => { d.strokeStyle = col; d.lineWidth = w; d.lineCap = 'round'; d.setLineDash(dash || []); d.beginPath();
+        for (const [x, y] of at.path) { const cx = ox + (x + 0.5) * cell, cy = oy + (y + 0.5) * cell; d.moveTo(cx, cy); d.lineTo(cx + 0.01, cy);
+          for (const [dx, dy] of [[1, 0], [0, 1]]) if (same(x + dx, y + dy, 'path')) { d.moveTo(cx, cy); d.lineTo(cx + dx * cell, cy + dy * cell); } } d.stroke(); d.setLineDash([]); };
+      seg(cell * 0.62, 'rgba(90,60,30,.75)'); seg(cell * 0.46, '#efdcb4'); seg(0.7, 'rgba(120,80,40,.55)', [2, 3]); }
+    // buildings, walls and stone: hatched and inked, with a shadow to the lower right
+    for (const k of ['house', 'solid', 'rock']) if (at[k]) { const col = k === 'house' ? 'rgba(130,80,45,' : 'rgba(80,70,60,';
+      d.fillStyle = 'rgba(40,30,20,.25)'; for (const [x, y] of at[k]) d.fillRect(ox + x * cell + 1.5, oy + y * cell + 1.5, cell, cell);
+      for (const [x, y] of at[k]) { const X = ox + x * cell, Y = oy + y * cell; d.fillStyle = col + '.28)'; d.fillRect(X, Y, cell, cell); d.save(); d.beginPath(); d.rect(X, Y, cell, cell); d.clip(); d.strokeStyle = col + '.55)'; d.lineWidth = 0.6; d.beginPath(); for (let i = -cell; i < cell * 2; i += 2.6) { d.moveTo(X + i, Y); d.lineTo(X + i - cell, Y + cell); } d.stroke(); d.restore(); }
+      d.strokeStyle = 'rgba(40,25,15,.95)'; d.lineWidth = 1.1; d.beginPath();
+      for (const [x, y] of at[k]) { const X = ox + x * cell, Y = oy + y * cell; for (const [dx, dy] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) { if (same(x + dx, y + dy, k)) continue;
+        if (dy) { const yy = Y + (dy > 0 ? cell : 0); d.moveTo(X, yy); d.lineTo(X + cell, yy); } else { const xx = X + (dx > 0 ? cell : 0); d.moveTo(xx, Y); d.lineTo(xx, Y + cell); } } } d.stroke(); }
+    for (const [x, y] of at.fence || []) { const X = ox + x * cell, Y = oy + y * cell; d.strokeStyle = 'rgba(90,60,35,.85)'; d.lineWidth = 0.7; d.beginPath(); d.moveTo(X, Y + cell * 0.55); d.lineTo(X + cell, Y + cell * 0.55); d.moveTo(X + cell * 0.25, Y + cell * 0.3); d.lineTo(X + cell * 0.25, Y + cell * 0.75); d.moveTo(X + cell * 0.75, Y + cell * 0.3); d.lineTo(X + cell * 0.75, Y + cell * 0.75); d.stroke(); }
+    // woods: one rounded mass with an inked, scalloped edge, then trees drawn into it, back to front
+    const woods = (at.tree || []).concat(at.pine || []);
+    if (woods.length) { blob(d, woods, g, cell * 0.80, 'rgba(45,60,30,.85)'); blob(d, woods, g, cell * 0.72, PAPER); blob(d, woods, g, cell * 0.72, 'rgba(110,140,70,.32)');
+      const trees = woods.map(([x, y]) => ({ x, y, k: kind(m, m.t[y][x]), r: R(x, y) })).sort((a, b) => a.y - b.y || a.x - b.x);
+      for (const t of trees) { const cx = ox + (t.x + 0.5 + (t.r - 0.5) * 0.35) * cell, cy = oy + (t.y + 0.55 + (R(t.y, t.x) - 0.5) * 0.3) * cell, s = cell * (0.48 + t.r * 0.22);
+        d.lineWidth = 0.8;
+        if (t.k === 'pine') { d.fillStyle = 'rgba(60,90,60,.75)'; d.strokeStyle = 'rgba(25,40,25,.95)'; d.beginPath(); d.moveTo(cx, cy - s); d.lineTo(cx + s * 0.62, cy + s * 0.55); d.lineTo(cx - s * 0.62, cy + s * 0.55); d.closePath(); d.fill(); d.stroke();
+          d.beginPath(); d.moveTo(cx - s * 0.3, cy); d.lineTo(cx, cy - s * 0.35); d.lineTo(cx + s * 0.3, cy); d.moveTo(cx, cy + s * 0.55); d.lineTo(cx, cy + s * 0.85); d.stroke(); }
+        else { d.fillStyle = 'rgba(95,125,60,.78)'; d.strokeStyle = 'rgba(30,45,20,.95)'; d.beginPath();
+          for (let i = 0; i <= 7; i++) { const a = -Math.PI / 2 + i * Math.PI * 2 / 7, rr = s * 0.62; d.arc(cx + Math.cos(a) * rr * 0.55, cy - s * 0.15 + Math.sin(a) * rr * 0.5, rr * 0.48, a - 1.3, a + 1.3); } d.closePath(); d.fill(); d.stroke();
+          d.fillStyle = 'rgba(30,45,20,.35)'; d.beginPath(); d.arc(cx + s * 0.16, cy - s * 0.05, s * 0.22, 0, 7); d.fill(); d.beginPath(); d.moveTo(cx, cy + s * 0.28); d.lineTo(cx, cy + s * 0.62); d.stroke(); } } }
+    // cut it to the walked ground, the edge softened like a drawing that fades out
+    if (all.length) { const [mv, mk] = sheetLayer(); blob(mk, all, g, cell * 0.95, '#000'); d.globalCompositeOperation = 'destination-in'; d.drawImage(soften(mv, Math.max(2, cell * 0.5)), 0, 0); d.globalCompositeOperation = 'source-over'; }
+    return { cv: dv, n: all.length, all };
+  }
+  let cache = null;
   Menu.drawArea = function (cv) {
     const c = cv.getContext('2d'), m = Field.map, bits = Field.seenBits || new Uint8Array(m.w * m.h);
-    c.fillStyle = '#07060b'; c.fillRect(0, 0, W, H);
-    const cell = Math.max(2, Math.min(Math.floor(W / m.w), Math.floor((H - 24) / m.h))), ox = Math.floor((W - cell * m.w) / 2), oy = 22 + Math.floor((H - 24 - cell * m.h) / 2);
-    let seen = 0;
-    for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) {
-      if (!bits[y * m.w + x]) continue; seen++;
-      const t = m.t[y][x], td = G.D.tiles[t] || {};
-      c.fillStyle = rgb(G.gfx.avgColor(t), td.solid ? -45 : 0); c.fillRect(ox + x * cell, oy + y * cell, cell, cell);
+    const seen = (x, y) => x >= 0 && y >= 0 && x < m.w && y < m.h && bits[y * m.w + x];
+    const cell = Math.max(2, Math.min((W - 36) / m.w, (H - 72) / m.h)), g = { cell, ox: (W - cell * m.w) / 2, oy: 60 + (H - 72 - cell * m.h) / 2 };
+    let sum = 0; for (let i = 0; i < bits.length; i++) sum += bits[i];
+    const key = m.id + ':' + sum + ':' + m.w + 'x' + m.h;
+    if (!cache || cache.key !== key) cache = Object.assign({ key }, sheet(m, bits, g));
+    const { ox, oy } = g, dark = !!(m.def.dark || m.indoor);
+    paper(c, dark);
+    // the emptiest corner gets the compass; the next emptiest an old ring from a mug
+    const corners = [[W - 30, H - 30], [30, H - 30], [W - 30, 36]].map(([x, y]) => ({ x, y, k: cache.all.filter(([a, b]) => Math.hypot(ox + (a + 0.5) * cell - x, oy + (b + 0.5) * cell - y) < 30).length })).sort((a, b) => a.k - b.k);
+    c.strokeStyle = 'rgba(150,110,60,.09)'; c.lineWidth = 5; c.beginPath(); c.arc(corners[1].x, corners[1].y, 18, 0.4, 5.6); c.stroke();
+    c.drawImage(cache.cv, 0, 0);
+    // fishing spots, prayer places and venues: small inked marks (faded once used, for the last two)
+    for (const th of m.things) {
+      if (!seen(th.x, th.y) || !Field.visible(th)) continue;
+      const px = ox + (th.x + 0.5) * cell, py = oy + (th.y + 0.5) * cell;
+      if (th.def.fishpole) { c.strokeStyle = '#3a2a1a'; c.lineWidth = 1; c.beginPath(); c.moveTo(px - 3, py + 4); c.lineTo(px + 3, py - 5); c.quadraticCurveTo(px + 6, py - 2, px + 5, py + 3); c.stroke(); c.fillStyle = '#a8281c'; c.beginPath(); c.arc(px + 5, py + 3.5, 1.3, 0, 7); c.fill(); continue; }
+      const sc = th.def.abil && th.def.abil.script && th.def.abil.script[0]; if (!sc || (sc[0] !== 'pray' && sc[0] !== 'busk')) continue;
+      c.globalAlpha = G.flag(sc[0] + '.' + sc[1]) ? 0.4 : 1;
+      c.fillStyle = PAPER; c.strokeStyle = sc[0] === 'pray' ? '#8a6a10' : '#8a2a4a'; c.lineWidth = 1; c.beginPath(); c.arc(px, py, 4.5, 0, 7); c.fill(); c.stroke();
+      c.fillStyle = c.strokeStyle; c.font = 'bold 8px Georgia, serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(sc[0] === 'pray' ? '+' : '♪', px, py + 0.5); c.globalAlpha = 1;
     }
-    const drawn = [];                                              // one label for exits side by side that lead to the same place
+    // exits off the edge: a red arrow and the place's name; doors within: a small mark and a name
+    const named = [];
     for (const e of exits()) {
-      if (!bits[e.y * m.w + e.x]) continue;
-      const px = ox + e.x * cell + cell / 2, py = oy + e.y * cell + cell / 2, been = !!(G.S.seen || {})[e.to];
-      c.fillStyle = '#ffd24a'; c.fillRect(px - 3, py - 3, 7, 7); c.fillStyle = '#1a1420'; c.fillRect(px - 1, py - 1, 3, 3);
-      if (e.edge && !drawn.some(q => q[0] === e.to && Math.abs(q[1] - e.x) + Math.abs(q[2] - e.y) <= 3)) { drawn.push([e.to, e.x, e.y]); label(c, (been ? nameOf(e.to) : '???'), px, py + (e.y >= m.h - 2 ? -24 : 7), been ? '#ffd24a' : '#9cc4ff'); }
+      if (!seen(e.x, e.y) || named.some(q => q[0] === e.to && Math.abs(q[1] - e.x) + Math.abs(q[2] - e.y) <= 3)) continue; named.push([e.to, e.x, e.y]);
+      const px = ox + (e.x + 0.5) * cell, py = oy + (e.y + 0.5) * cell, been = !!(G.S.seen || {})[e.to];
+      if (e.edge) { const dx = e.x <= 1 ? -1 : e.x >= m.w - 2 ? 1 : 0, dy = e.y <= 1 ? -1 : e.y >= m.h - 2 ? 1 : 0, ax = px + dx * 10, ay = py + dy * 10;
+        c.strokeStyle = '#8a2a1c'; c.fillStyle = '#8a2a1c'; c.lineWidth = 1.3; c.beginPath(); c.moveTo(px - dx * 4, py - dy * 4); c.lineTo(ax, ay); c.stroke();
+        c.beginPath(); c.moveTo(ax + dx * 4, ay + dy * 4); c.lineTo(ax - dy * 3.5 - dx, ay + dx * 3.5 - dy); c.lineTo(ax + dy * 3.5 - dx, ay - dx * 3.5 - dy); c.closePath(); c.fill();
+        const ly = dy > 0 ? py - 14 : dy < 0 ? py + 24 : py - 14, lx = dx ? px - dx * 34 : px + 30; lab(c, been ? nameOf(e.to) : 'the unknown', lx, ly, '#7a1a10', 11); }
+      else { c.fillStyle = '#2a2230'; c.beginPath(); c.moveTo(px, py - 4); c.lineTo(px + 3.5, py + 2.5); c.lineTo(px - 3.5, py + 2.5); c.closePath(); c.fill(); c.fillStyle = PAPER; c.fillRect(px - 1, py, 2, 2.5);
+        lab(c, been ? nameOf(e.to) : '?', px, py - 9, '#2a2230', 9); }
     }
-    for (const th of m.things) {                                   // prayer places (gold) and venues (rose), dim once used
-      const sc = th.def.abil && th.def.abil.script && th.def.abil.script[0]; if (!sc || (sc[0] !== 'pray' && sc[0] !== 'busk') || !bits[th.y * m.w + th.x]) continue;
-      const px = ox + th.x * cell + cell / 2, py = oy + th.y * cell + cell / 2, used = G.flag(sc[0] + '.' + sc[1]);
-      c.globalAlpha = used ? 0.45 : 1; c.fillStyle = sc[0] === 'pray' ? '#ffe07a' : '#f08aa6';
-      const r = Math.max(4.5, Math.min(11, cell * 0.42));
-      c.beginPath(); c.arc(px, py, r, 0, 7); c.fill(); c.strokeStyle = '#1a1420'; c.lineWidth = 1.5; c.stroke();
-      c.fillStyle = '#1a1420'; c.font = 'bold ' + Math.round(r * 1.7) + 'px monospace'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(sc[0] === 'pray' ? '+' : '♪', px, py + 0.5);
-      c.globalAlpha = 1;
-    }
-    const p = Field.p, blink = Math.floor(Date.now() / 300) % 2;
-    c.fillStyle = blink ? '#ffffff' : '#ff5a4a'; c.fillRect(ox + p.x * cell - 1, oy + p.y * cell - 1, cell + 2, cell + 2);
-    c.font = 'bold 16px ui-monospace, Menlo, Consolas, monospace'; c.fillStyle = '#e8c14a'; c.textAlign = 'left'; c.textBaseline = 'top';
-    c.fillText(nameOf(m.id), 4, 2);
-    c.textAlign = 'right'; c.fillStyle = '#9cc4ff'; c.fillText(Math.round(100 * seen / Math.max(1, m.w * m.h)) + '% explored', W - 4, 2);
+    // the party: the heroes as tiny miniatures where they stand, on an inked ground shadow
+    const p = Field.p, px = ox + (p.x + 0.5) * cell, py = oy + (p.y + 0.5) * cell;
+    const ids = G.S.party.map(mm => (G.D.classes[mm.id] && G.D.classes[mm.id].sprite) || mm.id), n4 = ids.length;
+    c.fillStyle = 'rgba(60,30,20,.28)'; c.beginPath(); c.ellipse(px, py + 3.5, 3 + n4 * 4, 3.8, 0, 0, 7); c.fill();
+    c.strokeStyle = 'rgba(168,40,28,.85)'; c.lineWidth = 1; c.setLineDash([2, 2]); c.beginPath(); c.ellipse(px, py + 3.5, 5 + n4 * 4, 5, 0, 0, 7); c.stroke(); c.setLineDash([]);
+    ids.forEach((id, i) => { const x = px + (i - (n4 - 1) / 2) * 7, y = py + (i % 2 ? 1.5 : -1.5); try { c.drawImage(B.piece(id, 0), x - 6, y - 15, 12, 19.2); } catch (e) { G.gfx.drawSprite(c, id, 'down', 0, x - 6, y - 10, 0.75); } });
+    lab(c, 'the party', px, py + 17, '#a8281c', 9);
+    // the frame: a double rule with corner marks
+    c.strokeStyle = 'rgba(60,40,25,.75)'; c.lineWidth = 1.2; c.strokeRect(6.5, 6.5, W - 13, H - 13); c.lineWidth = 0.5; c.strokeRect(9.5, 9.5, W - 19, H - 19);
+    for (const [x, y] of [[6, 6], [W - 6, 6], [6, H - 6], [W - 6, H - 6]]) { c.fillStyle = '#5a3c24'; c.beginPath(); c.moveTo(x, y - 4); c.lineTo(x + 4, y); c.lineTo(x, y + 4); c.lineTo(x - 4, y); c.closePath(); c.fill(); }
+    // the title box: the place's name, its region, how much has been walked
+    const reg = regionOf(m.id), sub = (reg ? reg.toUpperCase() + '  ·  ' : '') + Math.round(100 * cache.n / Math.max(1, m.w * m.h)) + ' PARTS IN 100 WALKED';
+    c.font = '8px Georgia, serif'; const sw = c.measureText(sub).width; c.font = 'italic 21px Georgia, serif'; const tw = Math.min(W - 120, Math.max(c.measureText(nameOf(m.id)).width, sw) + 30);
+    c.fillStyle = 'rgba(240,228,198,.94)'; c.fillRect(16, 14, tw, 40); c.strokeStyle = 'rgba(60,40,25,.8)'; c.lineWidth = 1; c.strokeRect(16.5, 14.5, tw - 1, 39); c.lineWidth = 0.5; c.strokeRect(19.5, 17.5, tw - 7, 33);
+    c.fillStyle = '#2a2230'; c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.fillText(nameOf(m.id), 16 + tw / 2, 37, tw - 16);
+    c.font = '8px Georgia, serif'; c.fillStyle = '#7a5a3a'; c.fillText(sub, 16 + tw / 2, 48, tw - 12);
+    // a compass rose
+    c.save(); c.translate(corners[0].x, corners[0].y); if (corners[0].k) { c.fillStyle = 'rgba(240,228,198,.9)'; c.beginPath(); c.arc(0, 0, 15, 0, 7); c.fill(); } c.strokeStyle = '#4a3220'; c.lineWidth = 0.7; c.beginPath(); c.arc(0, 0, 13, 0, 7); c.stroke(); c.beginPath(); c.arc(0, 0, 10, 0, 7); c.stroke();
+    for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 - Math.PI / 2, L = i % 2 ? 9 : 17; c.fillStyle = i % 2 ? '#8a6a4a' : (i === 0 ? '#a8281c' : '#3a2a1a'); c.beginPath(); c.moveTo(Math.cos(a) * L, Math.sin(a) * L); c.lineTo(Math.cos(a + 0.35) * 3.2, Math.sin(a + 0.35) * 3.2); c.lineTo(Math.cos(a - 0.35) * 3.2, Math.sin(a - 0.35) * 3.2); c.closePath(); c.fill(); }
+    c.fillStyle = '#3a2a1a'; c.font = 'bold 9px Georgia, serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('N', 0, -21); c.restore();
+    c.textAlign = 'left'; c.textBaseline = 'alphabetic';
   };
   /* ---------- the region map: a drawn map of the whole land ----------
      Every place has a fixed spot on one hand-laid map (logical 424 x 344). Rooms, shops and the deeper levels of a
@@ -14221,8 +14390,8 @@ Menu.shop = async function (shopId) {
     const show = v => {
       Menu.pane('<canvas class="mapcv" width="' + W + '" height="' + H + '"></canvas>');
       const cv = Menu.paneEl.querySelector('canvas'), draw = v === 0 ? Menu.drawArea : Menu.drawRegion; draw(cv);
-      clearInterval(timer); timer = setInterval(() => { if (cv.isConnected) draw(cv); else clearInterval(timer); }, v === 0 ? 300 : 120);
-      Menu.desc(v === 0 ? 'Gold squares: exits (??? = new). + Maren prays here, ♪ Finch plays here; faded until you rest.' : Menu.regionSummary());
+      clearInterval(timer); if (v !== 0) timer = setInterval(() => { if (cv.isConnected) draw(cv); else clearInterval(timer); }, 120);
+      Menu.desc(v === 0 ? 'Red arrows: the ways out. + Maren prays here, ♪ Finch plays here (faded until you rest); a rod marks a fishing spot.' : Menu.regionSummary());
     };
     for (;;) {
       show(view);
@@ -14241,6 +14410,345 @@ Menu.shop = async function (shopId) {
     }
   };
   Menu.WORLDMAP = { WORLD, PARENT, ROADS, HIGHWAYS, REGIONS };   // for the tests (tools: map directions)
+})();
+
+/* ===== src/pastimes.js ===== */
+/* Pastimes between the fighting (data: data/ch9_world/v_pastimes.js).
+   - Fishing: at a rod propped on the bank (one per sizable body of water, see fishSpots), face it and press the
+     interact key. Cast, wait for the float to go under (pressing too
+     soon spooks the fish), strike within a moment, then reel: press as the marker crosses the green, three times
+     before you miss three. What bites depends on the water (G.D.catches by G.D.fishWhere); a catch goes in the bag.
+   - The camp pot: at a campsite, with fish in the bag, cook one of G.D.recipes. Some heal now; all give everyone a
+     start in the next fight (Regen, Inspired, Guard, Blessed). One meal at a time (G.S.meal).
+   - Bones, at the inn tables: one die, first to 20. Roll as often as you dare; every roll adds to the pot, but the
+     skull (a 1) loses it. Hold to bank it. Small stakes against whoever sits there (G.D.bonesFolk: some careful,
+     some reckless).
+   - Deeds: feats the DM writes in his margins (G.D.deeds, G.S.deeds by chapter): a toast when earned, a Journal page
+     (Records → Deeds), and a line each in the chapter-end notebook. */
+(function () {
+const D = () => G.D;
+const DIRV = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+const front = () => { const p = Field.p, v = p && DIRV[p.dir]; return v ? [p.x + v[0], p.y + v[1]] : null; };
+const tileAt = (x, y) => Field.tile(x, y);
+const HERO = { Runa: 1, Dask: 1, Maren: 1, Finch: 1, 'The Dungeon Master': 1 };
+const whoOf = d => { for (const k of JSON.stringify(d.script || d.say || '').matchAll(/\["(?:say|choice)","([^"]+)"/g)) if (!HERO[k[1]]) return k[1]; return ''; };
+const rw = ms => new Promise(r => setTimeout(r, ms)), frame = () => new Promise(r => requestAnimationFrame(r));
+
+// ================= deeds =================
+G.deed = function (id) {
+  if (!G.S) return; const S = G.S; S.deeds = S.deeds || {}; if (S.deeds[id]) return;
+  const d = (D().deeds || []).find(x => x.id === id); if (!d) return;
+  S.deeds[id] = G.flag('chapter') || 1; G.audio.sfx('quest'); UI.toast('✎ Deed: ' + d.name);
+};
+G.deedNotes = ch => (D().deeds || []).filter(d => G.S.deeds && G.S.deeds[d.id] === ch).map(d => 'Deed: ' + d.name + '. ' + d.desc);
+Menu.deedsPage = function () {
+  const all = D().deeds || [], got = all.filter(d => G.S.deeds && G.S.deeds[d.id]);
+  return '<div class="sumhead">Deeds</div><div class="dim">What the Dungeon Master has written in his margins: ' + got.length + ' of ' + all.length + '.</div>' +
+    '<div class="chron">' + got.map(d => '<div>✎ <b>' + UI.esc(d.name) + '</b> <span class="dim">(Chapter ' + Menu.NUM[G.S.deeds[d.id]] + ')</span><br>' + UI.esc(d.desc) + '</div>').join('') +
+    (got.length < all.length ? '<div class="dim">· · · ' + (all.length - got.length) + ' more, not yet written.</div>' : '') + '</div>';
+};
+// in a fight: who got hurt, the party's natural 1s, the roll behind each blow
+let fight = null, depth = 0, lastD20 = null;
+const su0 = B.setup; B.setup = function () { fight = { hurt: false, ones: 0 }; return su0.apply(this, arguments); };
+const att0 = B.attack; B.attack = async function (user) { depth++; const top = depth === 1; if (top) lastD20 = null;
+  try { return await att0.apply(this, arguments); } finally { depth--; } };
+const d20 = G.d20; G.d20 = function () { const v = d20.apply(this, arguments); if (depth === 1 && lastD20 == null) { lastD20 = v; const u = B.active; if (fight && u && u.side === 0 && v === 1) fight.ones++; } return v; };
+const hurt0 = B.hurt; B.hurt = async function (t, dmg, o) {
+  o = o || {}; const src = o.from || B.active, r = await hurt0.apply(this, arguments);
+  if (fight && G.scene === 'battle' && t && dmg > 0) {
+    if (t.side === 0) fight.hurt = true;
+    if (src && src.side === 0 && t.side === 1 && depth > 0) { if (dmg >= 25) G.deed('overkill'); if (t.hp <= 0 && lastD20 === 20) G.deed('killer20'); }
+  }
+  return r;
+};
+const run0 = B.run; B.run = async function (grp) {
+  const r = await run0.apply(this, arguments);
+  if (r === 'win' && fight && !(grp && grp.guide)) {
+    if (!fight.hurt) G.deed('noscratch');
+    if (B.round === 1) G.deed('quick');
+    const up = B.c.filter(c => c.side === 0 && !c.guest && !c.down); if (up.length === 1) G.deed('lastone');
+    if (fight.ones >= 3) G.deed('cursed');
+  }
+  fight = null; return r;
+};
+// the meal from the camp pot, at the start of the next fight (called from B.run after the opening lines)
+B.mealStart = async function () {
+  const id = G.S.meal; delete G.S.meal; const rc = (D().recipes || []).find(x => x.id === id); if (!rc) return;
+  for (const c of B.c) if (c.side === 0 && !c.down && !c.guest) for (const [st, turns, v] of rc.next) B.addStatus(c, st, turns, v);
+  B.refresh(); G.audio.sfx('buff');
+  await B.msg('The ' + rc.name + ' is still warm in them.', rc.desc.replace(/^.*?[Nn]ext fight, /, '').replace(/^./, s => s.toUpperCase()));
+};
+// out walking: night roads, and places named
+const up0 = Field.update; Field.update = function () { const r = up0.apply(this, arguments);
+  if (G.S && Field.map && Field.p && Field.p.moving && !(G.S.deeds && G.S.deeds.night) && !Field.map.indoor && !Field.map.def.dark && G.isNight && G.isNight()) G.deed('night'); return r; };
+const ban0 = Field.banner; Field.banner = function () { const r = ban0.apply(this, arguments); if (r && Object.keys(G.S.flags).filter(k => k.indexOf('named.') === 0).length >= 20) G.deed('wander'); return r; };
+
+// ================= fishing spots =================
+// One spot on each sizable stretch of water (a lake, a river, the sea front) where fishing is allowed: a rod propped
+// in a forked stick on the bank, facing the water. They are found when the map loads: for each body of water of at
+// least SIZABLE squares, the bank square nearest its middle that the party can walk up to, that is not a road, a
+// doorway or beside anyone, and that does not cut off any ground by standing there. D.fishSpots[mapId] = [[x, y], ...]
+// pins them by hand instead.
+const SIZABLE = 12, WET = { water: 1, ice: 1 }, DIR4 = [[0, -1, 'up'], [0, 1, 'down'], [-1, 0, 'left'], [1, 0, 'right']];
+function fishSpots(m) {
+  const W = m.w, Hh = m.h, wet = (x, y) => x >= 0 && y >= 0 && x < W && y < Hh && !!WET[m.t[y][x]];
+  // what stays in the way for good: not walkers, foes (they get beaten), puzzle pieces, or obstacles that can be cleared (a boulder you can heave)
+  const fixed = m.things.filter(th => !th.def.ambient && !th.def.wander && !/^(warp|zone|trigger|foe|roamer)$/.test(th.def.type) && !th.def.pz && !(th.def.type === 'obj' && (th.def.script || th.def.abil)) && !th.def.if && !th.def.unless);
+  const firm = (x, y) => x >= 0 && y >= 0 && x < W && y < Hh && !(G.D.tiles[m.t[y][x]] || {}).solid && !fixed.some(th => th.x === x && th.y === y && Field.isSolid(th));
+  // where the party can walk, from every way in
+  const reach = (block) => { const seen = new Uint8Array(W * Hh), q = [];
+    for (const th of m.things) if (th.def.type === 'warp' && th.x >= 0 && th.y >= 0 && th.x < W && th.y < Hh && !(block && block[0] === th.x && block[1] === th.y)) { seen[th.y * W + th.x] = 1; q.push([th.x, th.y]); }   // a door may sit in a wall: walk out from it all the same
+    while (q.length) { const [x, y] = q.pop(); for (const [dx, dy] of DIR4) { const nx = x + dx, ny = y + dy; if (!firm(nx, ny) || seen[ny * W + nx] || (block && nx === block[0] && ny === block[1])) continue; seen[ny * W + nx] = 1; q.push([nx, ny]); } }
+    return seen; };
+  const base = reach(), count = a => a.reduce((n, v) => n + v, 0), baseN = count(base);
+  const pinned = (D().fishSpots || {})[m.id];
+  const bodies = [], mark = new Int32Array(W * Hh).fill(-1);
+  for (let y = 0; y < Hh; y++) for (let x = 0; x < W; x++) { if (!wet(x, y) || mark[y * W + x] >= 0) continue;
+    const cells = [], q = [[x, y]]; mark[y * W + x] = bodies.length;
+    while (q.length) { const [cx, cy] = q.pop(); cells.push([cx, cy]); for (const [dx, dy] of DIR4) { const nx = cx + dx, ny = cy + dy; if (wet(nx, ny) && mark[ny * W + nx] < 0) { mark[ny * W + nx] = bodies.length; q.push([nx, ny]); } } }
+    bodies.push(cells); }
+  const out = [];
+  bodies.forEach((cells, bi) => {
+    if (cells.length < SIZABLE) return;
+    const mx = cells.reduce((s, c) => s + c[0], 0) / cells.length, my = cells.reduce((s, c) => s + c[1], 0) / cells.length;
+    const near = (x, y, r, warp) => m.things.some(th => th.def.type !== 'zone' && !th.def.ambient && (!warp || th.def.type === 'warp') && Math.abs(th.x - x) <= r && Math.abs(th.y - y) <= r);
+    const cands = [];
+    for (let y = 1; y < Hh - 1; y++) for (let x = 1; x < W - 1; x++) {
+      if (!base[y * W + x] || wet(x, y) || near(x, y, 1, true) || Field.thingsAt(x, y).some(th => !th.def.ambient)) continue;   // never in a doorway
+      const toWater = DIR4.filter(([dx, dy]) => mark[(y + dy) * W + x + dx] === bi && wet(x + dx, y + dy)); if (!toWater.length) continue;
+      const d = toWater.sort((a, b) => (wet(x + b[0] * 2, y + b[1] * 2) ? 1 : 0) - (wet(x + a[0] * 2, y + a[1] * 2) ? 1 : 0))[0];
+      cands.push({ x, y, d, k: Math.hypot(x - mx, y - my) + (near(x, y, 2) ? 4 : 0) + (near(x, y, 1) ? 8 : 0) + (Field.isRoad(m, x, y) ? 10 : 0) });   // off the road and clear of folk, where it can be
+    }
+    cands.sort((a, b) => a.k - b.k || a.y - b.y || a.x - b.x);
+    const pin = pinned && pinned.find(([px, py]) => cands.some(c => c.x === px && c.y === py));
+    for (const c of pin ? cands.filter(c => c.x === pin[0] && c.y === pin[1]) : cands) {
+      if (count(reach([c.x, c.y])) !== baseN - 1) continue;   // standing here would cut off ground: try the next
+      const far = wet(c.x + c.d[0] * 2, c.y + c.d[1] * 2) ? 2 : 1;
+      out.push({ x: c.x, y: c.y, dir: c.d[2], wx: c.x + c.d[0] * far, wy: c.y + c.d[1] * far }); break;
+    }
+  });
+  return out;
+}
+Field.isRoad = Field.isRoad || ((m, x, y) => /path|dirt|road|cobble|bridge|board|plank|dock/.test(m.t[y][x]));
+const load0 = Field.load; Field.load = function (id) {
+  const r = load0.apply(this, arguments), m = Field.map;
+  if (m && !m.indoor && !m.def.dark && D().fishWhere && D().fishWhere[m.id]) {
+    fishSpots(m).forEach((sp, i) => m.things.push({ key: m.id + '.~fish' + i, ch: '~fish', def: { type: 'obj', fishpole: 1, gfx: 'fishpole_' + sp.dir, solid: true, water: [sp.wx, sp.wy] },
+      x: sp.x, y: sp.y, hx: sp.x, hy: sp.y, dir: sp.dir, ox: 0, oy: 0, mt: 0, wt: 1e9 }));
+  }
+  return r;
+};
+Field.fishSpots = () => Field.map ? Field.map.things.filter(th => th.def.fishpole) : [];   // (for the tests and the map)
+// the rod on its stand, leaning out over the water with its float bobbing there; while you fish, only the stand is
+// left. Drawn pixel by pixel, outlined like the rest of the field art, on a 48 x 48 sheet centred on its square so
+// the rod can reach out over the water beside it.
+const POLE = {};
+function poleGfx(dir, bare, fr) {
+  const k = dir + (bare ? '-' : '') + fr; if (POLE[k]) return POLE[k];
+  const cv = document.createElement('canvas'); cv.width = cv.height = 48; const c = cv.getContext('2d');
+  const px = (x, y, col) => { c.fillStyle = col; c.fillRect(Math.round(x), Math.round(y), 1, 1); };
+  const line = (x0, y0, x1, y1, col, ink) => { const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) | 0; const pts = [];
+    for (let i = 0; i <= n; i++) pts.push([Math.round(x0 + (x1 - x0) * i / n), Math.round(y0 + (y1 - y0) * i / n)]);
+    if (ink) for (const [x, y] of pts) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) px(x + dx, y + dy, ink);
+    for (const [x, y] of pts) px(x, y, col); };
+  const v = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[dir], s = v[0] || 1;
+  const INK = '#1e1410', WOOD = '#8a5a2a', WOOD2 = '#b07a3a';
+  c.fillStyle = 'rgba(0,0,0,.28)'; c.beginPath(); c.ellipse(24, 30.5, 6, 1.8, 0, 0, 7); c.fill();
+  // the bait pail, beside the stand (away from the water)
+  const bx = 24 - s * 6 - 1, by = 26; c.fillStyle = INK; c.fillRect(bx - 1, by - 1, 6, 6); c.fillStyle = '#7a8a94'; c.fillRect(bx, by, 4, 4); c.fillStyle = '#a8b8c0'; c.fillRect(bx, by, 4, 1); c.fillStyle = '#4a3a30'; c.fillRect(bx + 1, by + 1, 2, 1);
+  // the forked stick it rests in
+  line(24, 30, 24, 23, WOOD, INK); line(24, 23, 22, 20, WOOD, INK); line(24, 23, 26, 20, WOOD, INK); line(24, 30, 24, 23, WOOD2);
+  if (!bare) {
+    // the rod: butt on the ground behind the stand, resting in the fork, tip out over the water
+    const butt = [24 - v[0] * 6 - (v[1] ? 3 : 0), v[1] < 0 ? 31 : v[1] > 0 ? 18 : 30], tip = v[1] < 0 ? [33, 4] : v[1] > 0 ? [31, 40] : [24 + s * 17, 12];
+    line(butt[0], butt[1], tip[0], tip[1], WOOD, INK); line(butt[0], butt[1], butt[0] + (tip[0] - butt[0]) * 0.25, butt[1] + (tip[1] - butt[1]) * 0.25, '#d8c090');   // a cork grip
+    px(butt[0] + (tip[0] - butt[0]) * 0.3 + 1, butt[1] + (tip[1] - butt[1]) * 0.3, '#c8c8c0');   // the reel
+    // the line and the float, sitting in the water square, nodding a little
+    const fx = 24 + v[0] * 16 + (v[1] ? 8 : 0), fy = 24 + v[1] * 14 + (v[1] ? 0 : 3) + (fr ? 1 : 0);
+    c.strokeStyle = 'rgba(240,240,230,.8)'; c.lineWidth = 0.6; c.beginPath(); c.moveTo(tip[0] + 0.5, tip[1] + 0.5); c.quadraticCurveTo((tip[0] + fx) / 2 + 0.5, Math.max(tip[1], fy) - 2, fx + 0.5, fy - 1.5); c.stroke();
+    c.fillStyle = INK; c.fillRect(fx - 2, fy - 3, 5, 5); c.fillStyle = '#e8402c'; c.fillRect(fx - 1, fy - 2, 3, 2); c.fillStyle = '#f4f0e6'; c.fillRect(fx - 1, fy, 3, 1);
+    c.strokeStyle = 'rgba(230,245,250,' + (fr ? '.35' : '.6') + ')'; c.lineWidth = 0.6; c.beginPath(); c.ellipse(fx + 0.5, fy + 2, fr ? 5 : 4, 1.4, 0, 0, 7); c.stroke();
+  }
+  return POLE[k] = cv;
+}
+for (const fn of ['drawTile', 'drawThing']) { const f0 = G.gfx[fn]; G.gfx[fn] = function (c, id, x, y) {
+  if (typeof id === 'string' && id.indexOf('fishpole_') === 0) { const bare = id.indexOf('fishpole_bare_') === 0, sm = c.imageSmoothingEnabled; c.imageSmoothingEnabled = false;
+    c.drawImage(poleGfx(id.slice(bare ? 14 : 9), bare, Math.floor(G.time / 700) % 2), Math.round(x) - 16, Math.round(y) - 16); c.imageSmoothingEnabled = sm; return; }
+  return f0.apply(this, arguments); }; }
+
+// ================= what is in front of you =================
+const poleAt = f => f && Field.thingsAt(f[0], f[1]).find(th => th.def.fishpole);
+const canFish = f => { const m = Field.map; if (!m || !f || m.indoor || m.def.dark || !D().fishWhere[m.id] || (G.tutorial && G.tutorial())) return false;
+  return !!poleAt(f); };
+const canBones = f => { const m = Field.map; return !!(m && f && !(G.tutorial && G.tutorial()) && D().bonesDefault[m.id] && tileAt(f[0], f[1]) === 'table' && !Field.thingsAt(f[0], f[1]).length); };
+const int0 = Field.interact; Field.interact = function () {
+  if (Field.map && !(Field.p && Field.p.moving)) { const f = front();
+    if (canFish(f)) { const th = poleAt(f); Field.exec(() => fish(th.def.water, th)); return; } }
+  if (Field.map && !Field.target()) { const f = front();
+    if (canBones(f)) { Field.exec(() => bones(f)); return; } }
+  return int0.apply(this, arguments);
+};
+const pr0 = Field.drawPrompt; Field.drawPrompt = function (c, cx, cy) {
+  pr0.apply(this, arguments);
+  if (G.opts.prompts === false || G.busy || G.modals.length || G.cine || Field.hideP || Field.p.moving) return;
+  const f = front(); if (!(canFish(f) || (!Field.target() && canBones(f)))) return;
+  const k = G.keyName((G.bindings().a || [])[0] || 'z'), x = Math.round(f[0] * 16 - cx) + 11, y = Math.round(f[1] * 16 - cy) - 9 + (Math.floor(G.time / 400) % 2);
+  c.font = 'bold 7px ui-monospace, Menlo, monospace'; const w = Math.max(7, Math.ceil(c.measureText(k).width) + 4);
+  c.fillStyle = '#120c18'; c.fillRect(x - 1, y - 1, w + 2, 10); c.fillStyle = '#f6f0e2'; c.fillRect(x, y, w, 8);
+  c.fillStyle = '#120c18'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(k, x + w / 2, y + 4.5); c.textBaseline = 'alphabetic'; c.textAlign = 'left';
+};
+
+// a small window of our own, with its keys (a: act, b: back or hold, left/right: choose)
+function panel(cls, html) { const el = document.createElement('div'); el.className = 'win ' + cls; el.innerHTML = html; UI.root.appendChild(el); return el; }
+function keys(handler) { const m = { press: b => handler(b) }; UI.pushModal ? UI.pushModal(m) : G.modals.push(m); return () => { const i = G.modals.indexOf(m); if (i >= 0) G.modals.splice(i, 1); if (!G.modals.length && UI.root) UI.root.classList.remove('modal'); }; }
+
+// ================= fishing =================
+const F = { on: false };
+function pickCatch(region) { const t = D().catches[region] || D().catches.vale, sum = t.reduce((s, e) => s + e[1], 0); let r = Math.random() * sum; for (const e of t) { if ((r -= e[1]) < 0) return e; } return t[0]; }
+async function fish(f, pole) {
+  const m = Field.map, region = D().fishWhere[m.id], box = panel('fishbox', '<div class="ft"></div><canvas class="fbar" width="240" height="30"></canvas>'), ft = box.querySelector('.ft'), cv = box.querySelector('canvas'), cc = cv.getContext('2d');
+  let key = null; const done = keys(b => { key = b; });
+  const say = s => { ft.textContent = s; };
+  Object.assign(F, { on: true, x: f[0], y: f[1], t0: G.time, state: 'cast', dip: 0, plunge: 0, rings: [], pole: pole || null });
+  if (pole) pole.def.gfx = 'fishpole_bare_' + pole.dir;   // you take the rod off its stand
+  G.audio.sfx('move'); say('You cast the line.'); cv.style.display = 'none';
+  let result = null;
+  try {
+    await rw(450); F.state = 'wait'; say('Waiting for a bite…   (' + G.keyText('{b}') + ': reel in)');
+    const waitMs = 1600 + Math.random() * 3800, t0 = performance.now(); let nibble = 0;
+    while (performance.now() - t0 < waitMs) { await frame();
+      if (key === 'b') { result = 'quit'; break; }
+      if (key === 'a') { result = 'early'; break; }
+      if (performance.now() - t0 > nibble) { F.dip = performance.now(); nibble = performance.now() - t0 + 700 + Math.random() * 1400; } }
+    key = null;
+    if (!result) {   // the bite
+      F.state = 'bite'; F.plunge = performance.now(); G.audio.sfx('select'); say('A bite! Strike!   (' + G.keyText('{a}') + ')'); F.rings.push(G.time);
+      const tb = performance.now(); while (performance.now() - tb < 900 && !key) await frame();
+      if (key !== 'a') result = key === 'b' ? 'quit' : 'late'; key = null;
+    }
+    if (!result) {   // the fight: the marker sweeps; strike on the green
+      const [id, , hard] = pickCatch(region), zoneW = [70, 50, 34][hard - 1], speed = [0.16, 0.22, 0.29][hard - 1];
+      F.state = 'reel'; cv.style.display = ''; let pos = 0, dir = 1, zone = 60 + Math.random() * (240 - zoneW - 70), hits = 0, miss = 0, flash = 0, last = performance.now();
+      say('Reel it in: strike on the green.   ' + G.keyText('{a}'));
+      while (hits < 3 && miss < 3) { await frame(); const now = performance.now(), dt = now - last; last = now;
+        pos += dir * speed * dt; if (pos > 236) { pos = 236; dir = -1; } if (pos < 4) { pos = 4; dir = 1; }
+        F.pos = pos; F.zone = zone; F.zoneW = zoneW;   // (the tests aim by these)
+        if (key === 'b') { result = 'quit'; break; }
+        if (key === 'a') { if (pos >= zone && pos <= zone + zoneW) { hits++; flash = now; G.audio.sfx('select'); F.rings.push(G.time); zone = 20 + Math.random() * (240 - zoneW - 40); } else { miss++; flash = -now; G.audio.sfx('miss'); } }
+        key = null;
+        cc.clearRect(0, 0, 240, 30); cc.fillStyle = '#2a2230'; cc.fillRect(0, 8, 240, 14); cc.fillStyle = flash > 0 && now - flash < 160 ? '#9af08a' : '#4aa04a'; cc.fillRect(zone, 8, zoneW, 14);
+        cc.fillStyle = flash < 0 && now + flash < 160 ? '#ff6050' : '#f6f0e2'; cc.fillRect(pos - 2, 3, 4, 24);
+        for (let i = 0; i < 3; i++) { cc.fillStyle = i < hits ? '#9af08a' : '#55505a'; cc.beginPath(); cc.arc(200 + i * 13, 3.5, 3, 0, 7); cc.fill(); }
+        for (let i = 0; i < 3; i++) { cc.fillStyle = i < miss ? '#ff6050' : '#55505a'; cc.fillRect(6 + i * 10, 0, 7, 3); } }
+      if (!result) result = hits >= 3 ? id : 'lost';
+    }
+  } finally { done(); if (F.pole) F.pole.def.gfx = 'fishpole_' + F.pole.dir; F.on = false; F.pole = null; }
+  cv.style.display = 'none';
+  const it = D().items[result];
+  if (it) { G.give(result); G.S.fished = (G.S.fished || 0) + 1; G.audio.sfx(result === 'goldcarp' ? 'good' : result === 'boot' ? 'bad' : 'item'); say((result === 'boot' ? 'You haul up… ' : 'Caught: ') + it.name + '!');
+    G.deed(result === 'boot' ? 'boot' : 'firstcatch'); if (result === 'goldcarp') G.deed('goldcarp'); if (G.S.fished >= 10) G.deed('angler'); }
+  else say({ quit: 'You reel in the line.', early: 'Too soon. The fish spooks.', late: 'Too slow. It got away.', lost: 'The line goes slack. It got away.' }[result] || '');
+  await rw(it ? 1500 : 1100); box.remove();
+}
+const at0 = Field.afterThings; Field.afterThings = function (c, cx, cy) {   // the line and the float
+  if (at0) at0.apply(this, arguments);
+  if (!F.on) return; const p = Field.p, t = performance.now();
+  const hx = p.x * 16 - cx + 8 + (DIRV[p.dir][0] * 6), hy = p.y * 16 - cy + 4 + (DIRV[p.dir][1] * 4), fx0 = F.x * 16 - cx + 8, fy0 = F.y * 16 - cy + 9;
+  const out = F.state === 'cast' ? Math.min(1, (G.time - F.t0) / 400) : 1, fx = hx + (fx0 - hx) * out, arc = F.state === 'cast' ? Math.sin(out * Math.PI) * 12 : 0;
+  const dip = F.state === 'bite' || F.state === 'reel' ? 2.5 + Math.sin(t / 60) * 1.2 : (t - F.dip < 260 ? 1.4 : 0) + Math.sin(t / 380) * 0.5, fy = hy + (fy0 - hy) * out - arc + dip;
+  c.save(); c.strokeStyle = 'rgba(240,240,230,.75)'; c.lineWidth = 0.6; c.beginPath(); c.moveTo(hx, hy - 6); c.quadraticCurveTo((hx + fx) / 2, Math.min(hy, fy) - 6 + (F.state === 'reel' ? 4 : 0), fx, fy); c.stroke();
+  c.strokeStyle = '#6a4a2a'; c.lineWidth = 1; c.beginPath(); c.moveTo(hx - DIRV[p.dir][0] * 4, hy + 2); c.lineTo(hx, hy - 6); c.stroke();
+  if (out >= 1) { c.fillStyle = '#e8402c'; c.beginPath(); c.arc(fx, fy - 1, 1.5, Math.PI, 0); c.fill(); c.fillStyle = '#f4f0e6'; c.beginPath(); c.arc(fx, fy - 1, 1.5, 0, Math.PI); c.fill();
+    for (const r0 of F.rings) { const a = (G.time - r0) / 900; if (a > 1) continue; c.strokeStyle = 'rgba(230,245,250,' + (0.8 * (1 - a)).toFixed(2) + ')'; c.lineWidth = 0.7; c.beginPath(); c.ellipse(fx, fy + 1, 2 + a * 9, 1 + a * 3.5, 0, 0, 7); c.stroke(); }
+    if (F.state === 'bite') { c.fillStyle = '#ffe07a'; c.font = 'bold 9px Georgia, serif'; c.textAlign = 'center'; c.fillText('!', fx, fy - 8); } }
+  c.restore();
+};
+
+// ================= the camp pot =================
+const fishIn = () => Object.keys(G.S.bag).filter(id => D().items[id] && D().items[id].fish && G.has(id) > 0);
+function canCook(rc) { const bag = Object.assign({}, G.S.bag), take = [];
+  for (const k of Object.keys(rc.needs).filter(k => k !== 'fish')) for (let i = 0; i < rc.needs[k]; i++) { const id = Object.keys(bag).find(b => bag[b] > 0 && (b === k || (D().items[b] || {})[k])); if (!id) return null; bag[id]--; take.push(id); }
+  for (let i = 0; i < (rc.needs.fish || 0); i++) { const id = Object.keys(bag).filter(b => bag[b] > 0 && (D().items[b] || {}).fish && !(D().items[b] || {}).gold).sort((a, b) => D().items[a].price - D().items[b].price)[0]; if (!id) return null; bag[id]--; take.push(id); }
+  return take;
+}
+const need = rc => Object.entries(rc.needs).map(([k, n]) => (n > 1 ? n + ' ' : '') + ({ fish: 'fish', eel: 'eel', char: 'char', goldcarp: 'golden carp' }[k] || k)).join(' + ');
+async function cook() {
+  const R = D().recipes, items = R.map(rc => ({ label: rc.name, right: need(rc), value: rc.id, disabled: !canCook(rc), desc: rc.desc })).concat([{ label: 'Not now', value: null }]);
+  const pick = await UI.menu({ items, title: 'The camp pot' + (G.S.meal ? ' (replaces the ' + R.find(r => r.id === G.S.meal).name + ')' : ''), cls: 'cookmenu' });
+  const rc = R.find(r => r.id === pick); if (!rc) return false; const take = canCook(rc); if (!take) return false;
+  for (const id of take) G.give(id, -1);
+  if (rc.now) G.S.party.forEach(m => { const s = G.stats(m); m.hp = Math.min(s.maxHp, m.hp + Math.ceil(s.maxHp * rc.now)); });
+  G.S.meal = rc.id; G.S.cooked = Object.assign(G.S.cooked || {}, { [rc.id]: 1 }); G.audio.sfx('heal');
+  await UI.say(null, 'The fire spits and the pot bubbles. ' + rc.name + ', for four.');
+  UI.toast('Well fed: ' + rc.name + ' (next fight)'); G.deed('cook'); if (R.every(r => G.S.cooked[r.id])) G.deed('wellfed');
+  return true;
+}
+const cmd0 = G.cmd; G.cmd = async function (c, ctx) {
+  if (c && c[0] === 'camp' && fishIn().length) {
+    const i = await UI.choice(null, 'A good fire pit, and you have fish' + (G.S.meal ? '. (You are still full from the ' + D().recipes.find(r => r.id === G.S.meal).name + '.)' : '.'), ['Cook a meal', 'Make camp', 'Leave']);
+    if (i === 0) { await cook(); return; } if (i !== 1) return;
+  }
+  return cmd0.apply(this, arguments);
+};
+
+// ================= Bones =================
+function pips(c, x, y, s, v, col, ink, rot) {
+  c.save(); c.translate(x, y); c.rotate(rot || 0); c.fillStyle = col; c.strokeStyle = 'rgba(20,10,8,.85)'; c.lineWidth = 1.5;
+  c.beginPath(); c.roundRect(-s / 2, -s / 2, s, s, s * 0.18); c.fill(); c.stroke(); c.fillStyle = 'rgba(255,255,255,.25)'; c.fillRect(-s / 2 + 3, -s / 2 + 3, s - 6, s * 0.2);
+  if (v === 1) { c.fillStyle = '#2a1a1a'; c.font = 'bold ' + Math.round(s * 0.62) + 'px Georgia, serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('☠', 0, 1); }
+  else { const P = { 2: [[-1, -1], [1, 1]], 3: [[-1, -1], [0, 0], [1, 1]], 4: [[-1, -1], [1, -1], [-1, 1], [1, 1]], 5: [[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]], 6: [[-1, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [1, 1]] }[v];
+    c.fillStyle = ink; for (const [a, b] of P) { c.beginPath(); c.arc(a * s * 0.25, b * s * 0.25, s * 0.085, 0, 7); c.fill(); } }
+  c.restore();
+}
+async function bones(f) {
+  const m = Field.map; let opp = null;
+  for (const th of m.things) if (th.def.type === 'npc' && Field.visible(th) && Math.abs(th.x - f[0]) <= 1 && Math.abs(th.y - f[1]) <= 1) { const n = whoOf(th.def); if (n && D().bonesFolk[n]) { opp = n; break; } }
+  opp = opp || D().bonesDefault[m.id] || 'Patron'; const folk = D().bonesFolk[opp] || D().bonesFolk.Patron, me = Field.leader().replace(/^./, s => s.toUpperCase());
+  const stakes = [5, 10, 25], gold = G.S.gold;
+  const s = await UI.choice(opp, 'A game of Bones? One die, first to twenty. Roll all you like, but the skull takes the pot. ' + G.pick(folk.lines), stakes.map(n => 'Play for ' + n + ' gold' + (gold < n ? ' (you have ' + gold + ')' : '')).concat(['Not tonight']));
+  const stake = stakes[s]; if (!stake) return; if (gold < stake) { await UI.say(opp, 'Come back when your purse is heavier.'); return; }
+  const box = panel('bonesbox', '<div class="bh">Bones · first to 20 · ' + stake + ' gold</div><canvas width="560" height="260"></canvas><div class="bb"><span class="bbtn" data-k="roll">Roll</span><span class="bbtn" data-k="hold">Hold</span></div><div class="bt"></div>');
+  const cv = box.querySelector('canvas'), cc = cv.getContext('2d'), bt = box.querySelector('.bt'), btns = [...box.querySelectorAll('.bbtn')];
+  let sel = 0, key = null; const setSel = i => { sel = i; btns.forEach((b, j) => b.classList.toggle('sel', j === sel)); }; setSel(0);
+  btns.forEach((b, j) => b.addEventListener('click', () => { setSel(j); key = 'a'; }));
+  const done = keys(b => { if (b === 'left' || b === 'up') setSel(0); else if (b === 'right' || b === 'down') setSel(1); else key = b; G.audio.sfx('move'); });
+  const st = { me: 0, op: 0, pot: 0, turn: 'me', die: 6, rolling: 0, skull: 0 }, col = { me: ['#efe6cc', '#2a1a1a'], op: ['#2a2024', '#efe6cc'] };
+  let alive = true;
+  (async function draw() { while (alive) { await frame(); const t = performance.now();
+    cc.clearRect(0, 0, 560, 260);
+    const bar = (y, name, sc, pot, c) => { cc.fillStyle = '#2a2230'; cc.font = '22px Georgia, serif'; cc.fillText(name, 20, y); cc.fillStyle = 'rgba(0,0,0,.15)'; cc.fillRect(170, y - 18, 360, 18);
+      cc.fillStyle = c; cc.fillRect(170, y - 18, 360 * Math.min(20, sc) / 20, 18); if (pot) { cc.fillStyle = 'rgba(200,140,40,.55)'; cc.fillRect(170 + 360 * Math.min(20, sc) / 20, y - 18, 360 * Math.min(20 - sc, pot) / 20, 18); }
+      cc.strokeStyle = '#2a2230'; cc.lineWidth = 1; cc.strokeRect(170, y - 18, 360, 18); cc.fillStyle = '#2a2230'; cc.font = 'bold 16px Georgia, serif'; cc.fillText(String(sc), 538 - (sc > 9 ? 4 : 0), y - 3); };
+    bar(36, me, st.me, st.turn === 'me' ? st.pot : 0, '#8a3a1a'); bar(74, opp, st.op, st.turn === 'op' ? st.pot : 0, '#2f4a7a');
+    cc.fillStyle = '#2a2230'; cc.font = 'italic 22px Georgia, serif'; cc.fillText((st.turn === 'me' ? me : opp) + '’s throw · pot ' + st.pot, 20, 122);
+    const spin = st.rolling ? Math.max(0, 1 - (t - st.rolling) / 520) : 0, [dc, di] = col[st.turn], shown = spin > 0 ? 1 + Math.floor(t / 70) % 6 : st.die;
+    const bx = 280 + (spin ? Math.sin(t / 50) * 30 * spin : 0), by = 190 - (spin ? Math.abs(Math.sin(spin * Math.PI * 3)) * 40 * spin : 0);
+    cc.fillStyle = 'rgba(0,0,0,.2)'; cc.beginPath(); cc.ellipse(280, 232, 34, 8, 0, 0, 7); cc.fill();
+    if (st.skull && t - st.skull < 900) { cc.fillStyle = 'rgba(200,40,30,' + (0.35 * (1 - (t - st.skull) / 900)).toFixed(2) + ')'; cc.beginPath(); cc.arc(280, 190, 60, 0, 7); cc.fill(); }
+    pips(cc, bx, by, 60, shown, dc, di, spin * 6); } })();
+  const throwDie = async () => { st.rolling = performance.now(); G.audio.sfx('dice'); await rw(560); st.rolling = 0; st.die = G.ri(1, 6); return st.die; };
+  const turnOf = async who => {
+    st.turn = who; st.pot = 0; const other = who === 'me' ? 'op' : 'me';
+    for (;;) {
+      let roll = true;
+      if (who === 'me') { btns.forEach(b => b.classList.remove('dim')); bt.textContent = st.pot ? 'Roll again, or hold ' + st.pot + '?' : 'Your throw.';
+        key = null; while (!key) await frame(); const k = key; key = null; if (k === 'b' || (k === 'a' && sel === 1)) roll = false; if (k !== 'a' && k !== 'b') continue; if (!roll && !st.pot) continue; }
+      else { btns.forEach(b => b.classList.add('dim')); await rw(650); let want = folk.hold; if (st[other] >= 15) want += 5; if (st.op + st.pot >= 20) want = 0; roll = st.pot < want; bt.textContent = roll ? opp + ' throws…' : opp + ' holds.'; }
+      if (!roll) { st[who] += st.pot; st.pot = 0; G.audio.sfx('coin'); await rw(500); return; }
+      const v = await throwDie();
+      if (v === 1) { st.skull = performance.now(); bt.textContent = 'The skull! ' + (who === 'me' ? 'Your' : opp + '’s') + ' pot is lost.'; st.pot = 0; G.audio.sfx('bad'); await rw(1100); return; }
+      st.pot += v; if (st[who] + st.pot >= 20) { st[who] += st.pot; st.pot = 0; return; }
+    }
+  };
+  let won = null;
+  try { while (st.me < 20 && st.op < 20) { await turnOf('me'); if (st.me >= 20) break; await turnOf('op'); } won = st.me >= 20; }
+  finally { alive = false; done(); }
+  box.remove();
+  if (won) { G.S.gold += stake; G.audio.sfx('win'); G.S.bonesBeat = Object.assign(G.S.bonesBeat || {}, { [opp]: 1 }); await UI.say(opp, G.pick(['Well thrown.', 'Hm. Again some other night.', 'Take it. You earned it.'])); UI.toast('Won ' + stake + ' gold at Bones.');
+    G.deed('bones'); if (Object.keys(G.S.bonesBeat).length >= 5) G.deed('bonesall'); }
+  else { G.S.gold -= stake; G.S.bonesLost = (G.S.bonesLost || 0) + stake; G.audio.sfx('lose'); await UI.say(opp, G.pick(['The bones like me tonight.', 'Better luck next time.', 'Ha!'])); UI.toast('Lost ' + stake + ' gold at Bones.'); if (G.S.bonesLost >= 60) G.deed('broke'); }
+}
+Field.fishState = F;   // (for the tests)
 })();
 
 /* ===== src/main.js ===== */
@@ -25531,6 +26039,84 @@ window.addEventListener('load', function () {
   // The Thornwood (thornwood): once the old tower's stairs appear, they stand in the one path into the web glade.
   // A second lane beside them keeps the glade (its spider, its mushrooms, its traveller) in reach.
   set('thornwood', 4, 7, ':'); set('thornwood', 4, 8, ':');
+})();
+
+/* ===== data/ch9_world/v_pastimes.js ===== */
+/* Pastimes (src/pastimes.js): fish, the camp pot, a game of Bones at the inns, and the deeds the DM writes in his
+   margins. */
+(function () {
+  const D = G.D;
+  // ---------- what you can catch ----------
+  Object.assign(D.items, {
+    perch: { name: 'River Perch', type: 'loot', fish: 1, price: 6, desc: 'Striped and bony. Fine grilled.' },
+    trout: { name: 'Brown Trout', type: 'loot', fish: 1, price: 12, desc: 'A good fat trout from the Vale water.' },
+    eel: { name: 'Fen Eel', type: 'loot', fish: 1, eel: 1, price: 10, desc: 'Still wriggling. Good in a pie.' },
+    mudcarp: { name: 'Mud Carp', type: 'loot', fish: 1, price: 6, desc: 'Tastes of the bottom of the fen, mostly.' },
+    mackerel: { name: 'Mackerel', type: 'loot', fish: 1, price: 8, desc: 'Blue-green and gleaming, fresh off the tide.' },
+    flounder: { name: 'Flounder', type: 'loot', fish: 1, price: 10, desc: 'Flat as a plate, both eyes on one side.' },
+    char: { name: 'Frost Char', type: 'loot', fish: 1, char: 1, price: 14, desc: 'Silver and red, from the cold northern water.' },
+    goldcarp: { name: 'Golden Carp', type: 'loot', fish: 1, gold: 1, price: 80, desc: 'They say it grants a wish. It grants a very good dinner.' },
+    boot: { name: 'Old Boot', type: 'loot', price: 2, desc: 'Left foot. Someone is still looking for it.' }
+  });
+  // by region: [item, weight, how hard it fights (1 easy .. 3 hard)]
+  D.catches = {
+    vale: [['perch', 50, 1], ['trout', 30, 2], ['goldcarp', 3, 3], ['boot', 8, 1]],
+    fen: [['eel', 40, 2], ['mudcarp', 40, 1], ['goldcarp', 3, 3], ['boot', 8, 1]],
+    coast: [['mackerel', 45, 1], ['flounder', 35, 2], ['boot', 8, 1]],
+    north: [['char', 70, 2], ['trout', 20, 2], ['boot', 6, 1]]
+  };
+  D.fishWhere = { brackenford: 'vale', thornwood: 'vale', mill: 'vale', v_road: 'vale', mirefen: 'fen', tidemill: 'fen', saltmere: 'coast', saltpans: 'coast', wreck: 'coast',
+    karrow: 'north', frostpass: 'north', falls: 'north', v_snowroad: 'north', highmoor: 'vale', ashfall: 'vale' };
+
+  // ---------- the camp pot ----------
+  // needs: { fish: n } any fish but the golden carp, or a named item; next: what it does at the start of the next fight
+  D.recipes = [
+    { id: 'grilled', name: 'Grilled Fish', needs: { fish: 1 }, desc: 'Next fight, everyone recovers 3 HP a turn for 3 turns.', next: [['regen', 3, 3]] },
+    { id: 'stew', name: "Fisherman's Stew", needs: { fish: 2 }, desc: 'Heals everyone a third now; next fight, 4 HP a turn for 3 turns.', now: 0.34, next: [['regen', 3, 4]] },
+    { id: 'eelpie', name: 'Eel Pie', needs: { eel: 1, fish: 1 }, desc: 'Next fight, everyone starts Inspired: +1d6 on their first attack.', next: [['inspired', 9, 0]] },
+    { id: 'smoked', name: 'Smoked Char', needs: { char: 1 }, desc: 'Next fight, everyone starts on Guard: +4 AC for 2 turns.', next: [['guard', 2, 0]] },
+    { id: 'feast', name: 'Golden Feast', needs: { goldcarp: 1 }, desc: 'Heals everyone fully now; next fight, everyone is Blessed for 3 turns.', now: 1, next: [['blessed', 3, 0]] }
+  ];
+
+  // ---------- Bones: a game of push-your-luck with one die, at the inns ----------
+  // first to 20. Roll as often as you like; every roll adds to the pot, but a 1 (the skull) loses it. Hold to bank it.
+  // hold: the pot a player is happy to bank (lower is more careful)
+  D.bonesFolk = {
+    'Old Soldier': { hold: 13, lines: ['Steady, now.', 'I have seen worse rolls lose wars.'] },
+    'Merchant': { hold: 11, lines: ['A careful man keeps his coin.', 'Never chase a skull.'] },
+    'Bram': { hold: 10, lines: ['House rules: no throwing the dice at people.', 'Careful does it.'] },
+    'Brannoc': { hold: 20, lines: ['Again.', 'Roll it.'] },
+    'Vosk Hireling': { hold: 18, lines: ['...', 'Roll.'] },
+    'Sulky Sailor': { hold: 15, lines: ['Sea luck. Bad luck.', 'Fine.'] },
+    'Fisher': { hold: 12, lines: ['Like waiting for a bite.', 'Patience.'] },
+    'Clansman': { hold: 19, lines: ['HA! Again!', 'Faint hearts never won mead!'] },
+    'Shieldmaiden': { hold: 14, lines: ['Hold the line.', 'One more.'] },
+    'Off-duty Guard': { hold: 12, lines: ['Not on duty. Not responsible.', 'Easy money.'] },
+    'Pot-boy': { hold: 16, lines: ['Is this allowed?', 'I am very good at this.'] },
+    'Patron': { hold: 13, lines: ['Your throw.', 'Ha.'] }
+  };
+  D.bonesDefault = { tavern: 'Old Soldier', s_inn: 'Sulky Sailor', h_inn: 'Off-duty Guard', k_hall: 'Clansman' };
+
+  // ---------- deeds: what the DM writes in his margins ----------
+  D.deeds = [
+    { id: 'noscratch', name: 'Not a Scratch', desc: 'Won a fight without anyone taking a hit.' },
+    { id: 'quick', name: 'Quick Work', desc: 'Won a fight in the first round.' },
+    { id: 'killer20', name: 'The Killing Twenty', desc: 'A natural 20 on the blow that dropped a foe.' },
+    { id: 'overkill', name: 'Overkill', desc: 'Dealt 25 damage or more in a single blow.' },
+    { id: 'lastone', name: 'Last One Standing', desc: 'Won a fight with only one of you still on their feet.' },
+    { id: 'cursed', name: 'Cursed Dice', desc: 'Rolled three natural 1s in one fight. And lived.' },
+    { id: 'firstcatch', name: 'First Catch', desc: 'Caught a fish.' },
+    { id: 'angler', name: 'Angler', desc: 'Caught ten fish.' },
+    { id: 'goldcarp', name: "The One That Didn't Get Away", desc: 'Caught the Golden Carp.' },
+    { id: 'boot', name: 'Left Foot', desc: 'Fished up an old boot.' },
+    { id: 'cook', name: 'Camp Cook', desc: 'Cooked a meal over the camp fire.' },
+    { id: 'wellfed', name: 'Well Fed', desc: 'Cooked every dish there is.' },
+    { id: 'bones', name: 'Lucky Bones', desc: 'Won a game of Bones.' },
+    { id: 'bonesall', name: 'Bones Champion', desc: 'Beat five different players at Bones.' },
+    { id: 'broke', name: 'Lost the Shirt', desc: 'Lost 60 gold at Bones, all told.' },
+    { id: 'wander', name: 'Wanderer', desc: 'Set foot in twenty named places.' },
+    { id: 'night', name: 'By Lamplight', desc: 'Walked the roads at night.' }
+  ];
 })();
 
 /* ===== data/ch9_world/w_music.js ===== */

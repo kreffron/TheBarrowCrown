@@ -250,8 +250,14 @@ Brawls and fights that pay no XP find nothing.
 
 ## The map
 
-Menu > Map (src/worldmap.js). Area: the current place as a mini-map of the squares explored so far, with exits
-(names once visited, ??? before) and the party. Region: every place found, laid out by the direction of the exits
+Menu > Map (src/worldmap.js). Area: the current place drawn in ink on a page of the DM's notebook, only the squares
+explored so far, fading out at their edge: ground washes and stipple (grass tufts, sand, reeds), water with an inked
+double shore and wave strokes, woods as one scalloped mass with pines and leafy trees drawn in, roads with inked
+edges and a dashed middle, buildings and walls hatched with a shadow, fences. Exits off the edge are red arrows named
+once visited ("the unknown" before); doors within are small marks; prayer places, venues and fishing rods have small
+marks of their own. The party stands where it is as tiny miniatures (the battle pieces). A title box gives the
+place, its region and how much of it has been walked; a compass rose takes the emptiest corner. The drawing is cached
+until more of the place is seen. Region: every place found, laid out by the direction of the exits
 between them, with dashed stubs for roads that lead somewhere new. Exploration is kept per map in G.S.seen as
 run-length strings (Field.reveal in src/field.js, radius 5; small rooms are seen whole on entry).
 
@@ -1063,6 +1069,30 @@ same order).
 - **Scars** (`B.boardMarks`, called by `src/iso.js` after the squares and before the figures): scorch, poison stain,
   holy light, arrows and knives stuck where they struck, a stone, scuffs, bones where skeletons fell; one of a kind to
   a square, kept until the fight ends.
+- **The DM places the boss** (`B.placeBoss`, called from `B.run` before the boss's name plate, first try only): the
+  boss's figure is off the board until the DM's sleeve and hand lower it onto its square; it lands with a knock, a
+  shake and a puff of dust, and the hand lifts away as the name plate comes up.
 - **The DM's candle**: a warm pool follows whoever's turn it is; the rest of the board dims (less with reduced motion).
 - **Conditions on the figures**: poison, sleep, stun, rattled, rage, blessings and wards, guard, mark, charm, regrowth,
   taunt, inspiration, weakness.
+
+## Pastimes (`src/pastimes.js`, `data/ch9_world/v_pastimes.js`)
+- **Fishing**: only at a fishing spot: a rod propped in a forked stick on the bank, leaning out over the water, one
+  on each body of water of 12 squares or more (frozen ponds count up north) on the maps `G.D.fishWhere` names. Spots
+  are found when the map loads (`fishSpots`): the bank square nearest the water's middle that can be walked up to,
+  off the road and clear of doors and folk where it can be, and never one that would cut off ground; the same square
+  every time. `G.D.fishSpots[mapId] = [[x, y]]` pins one by hand. Face the rod and press the interact key; a prompt
+  shows. You take the rod off its stand while you fish. The area map marks each spot with a little rod. Wait for the float to go under (too soon spooks the fish), strike within 0.9 s, then press on the green
+  three times before missing three (zone width and speed by how hard the fish fights). Catches by water
+  (`G.D.catches`): perch, trout, eel, carp, mackerel, flounder, char, the rare Golden Carp, and the odd old boot. They
+  are loot: sell them, or cook them.
+- **The camp pot**: at a campsite with fish in the bag, cook one of `G.D.recipes` (cheapest fish used first, never the
+  Golden Carp unless asked for). Some heal now; each gives everyone a start in the next fight (`B.mealStart`, called
+  from `B.run`): Regen, Inspired, Guard or Blessed. One meal at a time (`G.S.meal`).
+- **Bones** at the inn tables (`G.D.bonesDefault` maps): one die, first to 20; every roll adds to the pot, the skull
+  (a 1) loses it; hold to bank. 5, 10 or 25 gold against whoever sits there (`G.D.bonesFolk`: how big a pot each is
+  happy to hold, pushing harder when you near 20).
+- **Deeds** (`G.D.deeds`, `G.S.deeds` by chapter, `G.deed(id)`): won without a hit, in the first round, a natural 20
+  on the killing blow, 25 damage in a blow, last one standing, three natural 1s, first catch, ten fish, the Golden
+  Carp, the boot, a meal, every meal, a game of Bones, five players beaten, 60 gold lost, twenty places, the roads at
+  night. A toast when earned; Journal → Records → Deeds; a line each in the chapter-end notebook.

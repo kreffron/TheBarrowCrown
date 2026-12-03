@@ -7,7 +7,6 @@
   const where = (def, ch) => { for (let y = 0; y < def.rows.length; y++) { const x = def.rows[y].indexOf(ch); if (x >= 0) return [x, y]; } return null; };
   const known = () => Object.keys(G.S.seen || {}).filter(id => G.D.maps[id]);
   const nameOf = id => (G.D.maps[id] && G.D.maps[id].name) || id;
-  const rgb = (a, d) => 'rgb(' + a.map(v => Math.max(0, Math.min(255, v + (d || 0)))).join(',') + ')';
   // The visible exits of the current map: [{ x, y, to, edge }].
   function exits() {
     const m = Field.map, out = [];
@@ -18,44 +17,163 @@
     }
     return out;
   }
-  function label(c, text, x, y, col) {
-    c.font = 'bold 15px ui-monospace, Menlo, Consolas, monospace';
-    const w = c.measureText(text).width + 8;
-    x = Math.max(2, Math.min(W - w - 2, x - w / 2)); y = Math.max(2, Math.min(H - 20, y));
-    c.fillStyle = 'rgba(10,10,24,.85)'; c.fillRect(x, y, w, 19); c.strokeStyle = col; c.lineWidth = 1; c.strokeRect(x + 0.5, y + 0.5, w - 1, 18);
-    c.fillStyle = col; c.textAlign = 'left'; c.textBaseline = 'top'; c.fillText(text, x + 4, y + 2);
+  /* ---------- the area map: the current place as an inked page of the DM's notebook ----------
+     Only the squares walked so far are drawn, and the drawing fades out at their edge. Ground gets a wash and a little
+     stipple; water an inked double shore; woods one scalloped mass with trees drawn into it; buildings and rock are
+     hatched. Exits are red arrows (named once you have been there), doors a small mark, and the party stands where it
+     is as four tiny miniatures. The page is drawn once per visit to the screen (it is not cheap) and cached. */
+  const R = (a, b) => { let h = (a * 374761393 + b * 668265263) | 0; h = (h ^ (h >>> 13)) * 1274126177; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+  const PAPER = '#f0e4c6';
+  function kind(m, t) {
+    const td = G.D.tiles[t] || {}, base = td.base === 'ground' ? m.def.ground : (td.base || t);
+    if (/^(water|ice|deepwater|sea|lake|river)$/.test(t) || /water/.test(t) && td.solid) return 'water';
+    if (/shallow/.test(t)) return 'shallow';
+    if (/^(tree|bush|deadtree|snowtree)$/.test(t)) return 'tree'; if (/pine/.test(t)) return 'pine';
+    if (/roof|timber|window|stonewall|stonewin|wall|house|tower|banner|niche/.test(t)) return 'house'; if (/fence/.test(t)) return 'fence';
+    if (/path|dirt|road|cobble|bridge|boardwalk|plank/.test(t) || /path|dirt|road|cobble/.test(base)) return 'path';
+    if (/rock|boulder|cliff|mound/.test(t)) return 'rock'; if (td.solid) return 'solid';
+    return /sand/.test(base) ? 'sand' : /marsh|mud|reeds|cattail/.test(base) ? 'marsh' : /snow/.test(base) ? 'snow' : /ash/.test(base) ? 'ash'
+      : /stone|floor|wood|board|tile|carpet|flag|brick|cave|crypt/.test(base) ? 'floor' : 'grass';
   }
+  const sheetLayer = () => { const cv = document.createElement('canvas'); cv.width = W; cv.height = H; return [cv, cv.getContext('2d')]; };
+  // a soft copy of a layer: shrunk and grown back with smoothing (a blur that works in every browser)
+  function soften(cv, k) {
+    const sw = Math.max(8, Math.round(W / k)), sh = Math.max(8, Math.round(H / k)), sm = document.createElement('canvas'); sm.width = sw; sm.height = sh;
+    const s = sm.getContext('2d'); s.imageSmoothingEnabled = true; s.drawImage(cv, 0, 0, sw, sh);
+    const [ov, o] = sheetLayer(); o.imageSmoothingEnabled = true; o.drawImage(sm, 0, 0, W, H); return ov;
+  }
+  // circles at each square, so a set of squares reads as one rounded shape
+  function blob(c, cells, g, r, col) { c.fillStyle = col; c.beginPath(); for (const [x, y] of cells) { const cx = g.ox + (x + 0.5) * g.cell, cy = g.oy + (y + 0.5) * g.cell; c.moveTo(cx + r, cy); c.arc(cx, cy, r, 0, 7); } c.fill(); }
+  // a smooth shape over a set of squares, with a clean (inked) edge: squares, softened, then cut back sharp
+  function shape(cells, g, grow) {
+    const [mv, m] = sheetLayer(); m.fillStyle = '#fff'; m.fillRect(0, 0, W, H); m.fillStyle = '#000';
+    for (const [x, y] of cells) m.fillRect(g.ox + x * g.cell - grow, g.oy + y * g.cell - grow, g.cell + grow * 2, g.cell + grow * 2);
+    const sv = soften(mv, Math.max(2, g.cell * 0.4)), sc = sv.getContext('2d'), id = sc.getImageData(0, 0, W, H), px = id.data;
+    for (let i = 0; i < px.length; i += 4) { const a = Math.max(0, Math.min(255, (150 - px[i]) * 7)); px[i] = px[i + 1] = px[i + 2] = 0; px[i + 3] = a; }
+    sc.putImageData(id, 0, 0); return sv;
+  }
+  function paint(d, mask, col) { const [lv, l] = sheetLayer(); l.fillStyle = col; l.fillRect(0, 0, W, H); l.globalCompositeOperation = 'destination-in'; l.drawImage(mask, 0, 0); d.drawImage(lv, 0, 0); }
+  function paper(c, dark) {
+    c.fillStyle = dark ? '#e4d4ae' : PAPER; c.fillRect(0, 0, W, H);
+    for (let i = 0; i < 1400; i++) { c.fillStyle = 'rgba(110,80,40,' + (0.015 + R(i, 3) * 0.045).toFixed(3) + ')'; c.fillRect(R(i, 1) * W, R(i, 2) * H, 1 + R(i, 4) * 2.5, 1); }
+    c.strokeStyle = 'rgba(120,90,50,.10)'; c.lineWidth = 1; c.beginPath(); c.moveTo(W / 2 + 0.5, 0); c.lineTo(W / 2 + 0.5, H); c.stroke();   // the fold
+    const g = c.createRadialGradient(W / 2, H / 2, H * 0.35, W / 2, H / 2, W * 0.72); g.addColorStop(0, 'rgba(120,90,40,0)'); g.addColorStop(1, 'rgba(110,75,30,' + (dark ? '.4' : '.28') + ')'); c.fillStyle = g; c.fillRect(0, 0, W, H);
+  }
+  function lab(c, s, x, y, col, size) {
+    c.font = 'italic ' + size + 'px Georgia, serif'; const w = c.measureText(s).width + 8; x = Math.max(12, Math.min(W - w - 12, x - w / 2)); y = Math.max(16, Math.min(H - 14, y));
+    c.fillStyle = 'rgba(240,228,198,.88)'; c.beginPath(); c.roundRect(x, y - size * 0.75, w, size * 1.25, 3); c.fill(); c.fillStyle = col; c.textBaseline = 'middle'; c.textAlign = 'left'; c.fillText(s, x + 4, y - size * 0.12);
+  }
+  const regionOf = id => { let k = id; for (let i = 0; i < 4 && k; i++) { const r = REGIONS.find(r => r.maps.includes(k)); if (r) return r.name; k = PARENT[k]; } return ''; };
+  // the drawing itself: everything walked so far, on its own sheet (cached per map and per what has been seen)
+  function sheet(m, bits, g) {
+    const seen = (x, y) => x >= 0 && y >= 0 && x < m.w && y < m.h && bits[y * m.w + x];
+    const at = {}, all = [];
+    for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) { if (!seen(x, y)) continue; const k = kind(m, m.t[y][x]); (at[k] = at[k] || []).push([x, y]); all.push([x, y]); }
+    const [dv, d] = sheetLayer(), cell = g.cell, ox = g.ox, oy = g.oy, same = (x, y, k) => seen(x, y) && kind(m, m.t[y][x]) === k;
+    const wash = { grass: 'rgba(120,150,80,.20)', sand: 'rgba(210,170,90,.22)', marsh: 'rgba(120,120,70,.22)', snow: 'rgba(255,255,255,.35)', ash: 'rgba(80,70,70,.18)', floor: 'rgba(150,135,110,.16)' };
+    for (const k of Object.keys(wash)) if (at[k]) blob(d, at[k], g, cell * 0.75, wash[k]);
+    for (const [x, y] of all) { const k = kind(m, m.t[y][x]), X = ox + x * cell, Y = oy + y * cell;
+      if (k === 'grass' && R(x, y) < 0.35) { d.strokeStyle = 'rgba(70,90,40,.45)'; d.lineWidth = 0.6; const sx = X + R(y, x) * cell, sy = Y + R(x + 7, y) * cell; d.beginPath(); d.moveTo(sx - 1.2, sy); d.lineTo(sx - 0.4, sy - 2); d.moveTo(sx, sy); d.lineTo(sx, sy - 2.4); d.moveTo(sx + 1.2, sy); d.lineTo(sx + 0.4, sy - 2); d.stroke(); }
+      else if (k === 'sand') for (let i = 0; i < 3; i++) { d.fillStyle = 'rgba(140,100,50,.45)'; d.fillRect(X + R(x * 3 + i, y) * cell, Y + R(x, y * 3 + i) * cell, 0.8, 0.8); }
+      else if (k === 'marsh' && R(x, y) < 0.5) { d.strokeStyle = 'rgba(60,70,40,.6)'; d.lineWidth = 0.6; const sx = X + cell / 2, sy = Y + cell * 0.7; d.beginPath(); d.moveTo(sx - 2.5, sy); d.lineTo(sx + 2.5, sy); d.moveTo(sx, sy); d.lineTo(sx, sy - 3); d.moveTo(sx - 1.5, sy); d.lineTo(sx - 2.3, sy - 2.4); d.moveTo(sx + 1.5, sy); d.lineTo(sx + 2.3, sy - 2.4); d.stroke(); }
+      else if (k === 'floor' && cell >= 6 && R(x, y) < 0.3) { d.strokeStyle = 'rgba(90,75,55,.28)'; d.lineWidth = 0.5; d.strokeRect(X + 1.5, Y + 1.5, cell - 3, cell - 3); } }
+    // water: an inked shore, a second line inside it, a blue wash and wave strokes
+    const wet = (at.water || []).concat(at.shallow || []);
+    if (wet.length) {
+      paint(d, shape(wet, g, 1.3), 'rgba(35,50,80,.92)'); const inner = shape(wet, g, 0.1); paint(d, inner, PAPER); paint(d, inner, 'rgba(110,160,205,.30)');
+      // the second line: the same shape shrunk evenly inward (an erosion: kept only where it still covers when nudged each way)
+      const erode = r => { const [ev, e] = sheetLayer(); e.drawImage(inner, 0, 0); e.globalCompositeOperation = 'destination-in'; for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; e.drawImage(inner, Math.cos(a) * r, Math.sin(a) * r); } return ev; };
+      if (cell >= 5) { paint(d, erode(2.6), 'rgba(60,100,150,.6)'); const deep = erode(3.4); paint(d, deep, PAPER); paint(d, deep, 'rgba(80,130,185,.40)'); }
+      // wave strokes on a loose grid of their own (so they read the same at any scale), kept inside the shore
+      const [wv, w] = sheetLayer(); w.strokeStyle = 'rgba(30,60,110,.5)'; w.lineWidth = 0.7; w.beginPath();
+      for (let y = 6, r = 0; y < H; y += 9, r++) for (let x = (r % 2) * 8 + 2; x < W; x += 16) { const jx = x + (R(x, y) - 0.5) * 5, jy = y + (R(y, x) - 0.5) * 3; w.moveTo(jx, jy); w.quadraticCurveTo(jx + 2, jy - 1.6, jx + 3.5, jy); w.quadraticCurveTo(jx + 5, jy + 1.6, jx + 7, jy); }
+      w.stroke(); w.globalCompositeOperation = 'destination-in'; w.drawImage(shape(wet, g, -1.2), 0, 0); d.drawImage(wv, 0, 0);
+    }
+    // roads: inked edges, a pale bed, a dashed middle
+    if (at.path) { const seg = (w, col, dash) => { d.strokeStyle = col; d.lineWidth = w; d.lineCap = 'round'; d.setLineDash(dash || []); d.beginPath();
+        for (const [x, y] of at.path) { const cx = ox + (x + 0.5) * cell, cy = oy + (y + 0.5) * cell; d.moveTo(cx, cy); d.lineTo(cx + 0.01, cy);
+          for (const [dx, dy] of [[1, 0], [0, 1]]) if (same(x + dx, y + dy, 'path')) { d.moveTo(cx, cy); d.lineTo(cx + dx * cell, cy + dy * cell); } } d.stroke(); d.setLineDash([]); };
+      seg(cell * 0.62, 'rgba(90,60,30,.75)'); seg(cell * 0.46, '#efdcb4'); seg(0.7, 'rgba(120,80,40,.55)', [2, 3]); }
+    // buildings, walls and stone: hatched and inked, with a shadow to the lower right
+    for (const k of ['house', 'solid', 'rock']) if (at[k]) { const col = k === 'house' ? 'rgba(130,80,45,' : 'rgba(80,70,60,';
+      d.fillStyle = 'rgba(40,30,20,.25)'; for (const [x, y] of at[k]) d.fillRect(ox + x * cell + 1.5, oy + y * cell + 1.5, cell, cell);
+      for (const [x, y] of at[k]) { const X = ox + x * cell, Y = oy + y * cell; d.fillStyle = col + '.28)'; d.fillRect(X, Y, cell, cell); d.save(); d.beginPath(); d.rect(X, Y, cell, cell); d.clip(); d.strokeStyle = col + '.55)'; d.lineWidth = 0.6; d.beginPath(); for (let i = -cell; i < cell * 2; i += 2.6) { d.moveTo(X + i, Y); d.lineTo(X + i - cell, Y + cell); } d.stroke(); d.restore(); }
+      d.strokeStyle = 'rgba(40,25,15,.95)'; d.lineWidth = 1.1; d.beginPath();
+      for (const [x, y] of at[k]) { const X = ox + x * cell, Y = oy + y * cell; for (const [dx, dy] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) { if (same(x + dx, y + dy, k)) continue;
+        if (dy) { const yy = Y + (dy > 0 ? cell : 0); d.moveTo(X, yy); d.lineTo(X + cell, yy); } else { const xx = X + (dx > 0 ? cell : 0); d.moveTo(xx, Y); d.lineTo(xx, Y + cell); } } } d.stroke(); }
+    for (const [x, y] of at.fence || []) { const X = ox + x * cell, Y = oy + y * cell; d.strokeStyle = 'rgba(90,60,35,.85)'; d.lineWidth = 0.7; d.beginPath(); d.moveTo(X, Y + cell * 0.55); d.lineTo(X + cell, Y + cell * 0.55); d.moveTo(X + cell * 0.25, Y + cell * 0.3); d.lineTo(X + cell * 0.25, Y + cell * 0.75); d.moveTo(X + cell * 0.75, Y + cell * 0.3); d.lineTo(X + cell * 0.75, Y + cell * 0.75); d.stroke(); }
+    // woods: one rounded mass with an inked, scalloped edge, then trees drawn into it, back to front
+    const woods = (at.tree || []).concat(at.pine || []);
+    if (woods.length) { blob(d, woods, g, cell * 0.80, 'rgba(45,60,30,.85)'); blob(d, woods, g, cell * 0.72, PAPER); blob(d, woods, g, cell * 0.72, 'rgba(110,140,70,.32)');
+      const trees = woods.map(([x, y]) => ({ x, y, k: kind(m, m.t[y][x]), r: R(x, y) })).sort((a, b) => a.y - b.y || a.x - b.x);
+      for (const t of trees) { const cx = ox + (t.x + 0.5 + (t.r - 0.5) * 0.35) * cell, cy = oy + (t.y + 0.55 + (R(t.y, t.x) - 0.5) * 0.3) * cell, s = cell * (0.48 + t.r * 0.22);
+        d.lineWidth = 0.8;
+        if (t.k === 'pine') { d.fillStyle = 'rgba(60,90,60,.75)'; d.strokeStyle = 'rgba(25,40,25,.95)'; d.beginPath(); d.moveTo(cx, cy - s); d.lineTo(cx + s * 0.62, cy + s * 0.55); d.lineTo(cx - s * 0.62, cy + s * 0.55); d.closePath(); d.fill(); d.stroke();
+          d.beginPath(); d.moveTo(cx - s * 0.3, cy); d.lineTo(cx, cy - s * 0.35); d.lineTo(cx + s * 0.3, cy); d.moveTo(cx, cy + s * 0.55); d.lineTo(cx, cy + s * 0.85); d.stroke(); }
+        else { d.fillStyle = 'rgba(95,125,60,.78)'; d.strokeStyle = 'rgba(30,45,20,.95)'; d.beginPath();
+          for (let i = 0; i <= 7; i++) { const a = -Math.PI / 2 + i * Math.PI * 2 / 7, rr = s * 0.62; d.arc(cx + Math.cos(a) * rr * 0.55, cy - s * 0.15 + Math.sin(a) * rr * 0.5, rr * 0.48, a - 1.3, a + 1.3); } d.closePath(); d.fill(); d.stroke();
+          d.fillStyle = 'rgba(30,45,20,.35)'; d.beginPath(); d.arc(cx + s * 0.16, cy - s * 0.05, s * 0.22, 0, 7); d.fill(); d.beginPath(); d.moveTo(cx, cy + s * 0.28); d.lineTo(cx, cy + s * 0.62); d.stroke(); } } }
+    // cut it to the walked ground, the edge softened like a drawing that fades out
+    if (all.length) { const [mv, mk] = sheetLayer(); blob(mk, all, g, cell * 0.95, '#000'); d.globalCompositeOperation = 'destination-in'; d.drawImage(soften(mv, Math.max(2, cell * 0.5)), 0, 0); d.globalCompositeOperation = 'source-over'; }
+    return { cv: dv, n: all.length, all };
+  }
+  let cache = null;
   Menu.drawArea = function (cv) {
     const c = cv.getContext('2d'), m = Field.map, bits = Field.seenBits || new Uint8Array(m.w * m.h);
-    c.fillStyle = '#07060b'; c.fillRect(0, 0, W, H);
-    const cell = Math.max(2, Math.min(Math.floor(W / m.w), Math.floor((H - 24) / m.h))), ox = Math.floor((W - cell * m.w) / 2), oy = 22 + Math.floor((H - 24 - cell * m.h) / 2);
-    let seen = 0;
-    for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) {
-      if (!bits[y * m.w + x]) continue; seen++;
-      const t = m.t[y][x], td = G.D.tiles[t] || {};
-      c.fillStyle = rgb(G.gfx.avgColor(t), td.solid ? -45 : 0); c.fillRect(ox + x * cell, oy + y * cell, cell, cell);
+    const seen = (x, y) => x >= 0 && y >= 0 && x < m.w && y < m.h && bits[y * m.w + x];
+    const cell = Math.max(2, Math.min((W - 36) / m.w, (H - 72) / m.h)), g = { cell, ox: (W - cell * m.w) / 2, oy: 60 + (H - 72 - cell * m.h) / 2 };
+    let sum = 0; for (let i = 0; i < bits.length; i++) sum += bits[i];
+    const key = m.id + ':' + sum + ':' + m.w + 'x' + m.h;
+    if (!cache || cache.key !== key) cache = Object.assign({ key }, sheet(m, bits, g));
+    const { ox, oy } = g, dark = !!(m.def.dark || m.indoor);
+    paper(c, dark);
+    // the emptiest corner gets the compass; the next emptiest an old ring from a mug
+    const corners = [[W - 30, H - 30], [30, H - 30], [W - 30, 36]].map(([x, y]) => ({ x, y, k: cache.all.filter(([a, b]) => Math.hypot(ox + (a + 0.5) * cell - x, oy + (b + 0.5) * cell - y) < 30).length })).sort((a, b) => a.k - b.k);
+    c.strokeStyle = 'rgba(150,110,60,.09)'; c.lineWidth = 5; c.beginPath(); c.arc(corners[1].x, corners[1].y, 18, 0.4, 5.6); c.stroke();
+    c.drawImage(cache.cv, 0, 0);
+    // fishing spots, prayer places and venues: small inked marks (faded once used, for the last two)
+    for (const th of m.things) {
+      if (!seen(th.x, th.y) || !Field.visible(th)) continue;
+      const px = ox + (th.x + 0.5) * cell, py = oy + (th.y + 0.5) * cell;
+      if (th.def.fishpole) { c.strokeStyle = '#3a2a1a'; c.lineWidth = 1; c.beginPath(); c.moveTo(px - 3, py + 4); c.lineTo(px + 3, py - 5); c.quadraticCurveTo(px + 6, py - 2, px + 5, py + 3); c.stroke(); c.fillStyle = '#a8281c'; c.beginPath(); c.arc(px + 5, py + 3.5, 1.3, 0, 7); c.fill(); continue; }
+      const sc = th.def.abil && th.def.abil.script && th.def.abil.script[0]; if (!sc || (sc[0] !== 'pray' && sc[0] !== 'busk')) continue;
+      c.globalAlpha = G.flag(sc[0] + '.' + sc[1]) ? 0.4 : 1;
+      c.fillStyle = PAPER; c.strokeStyle = sc[0] === 'pray' ? '#8a6a10' : '#8a2a4a'; c.lineWidth = 1; c.beginPath(); c.arc(px, py, 4.5, 0, 7); c.fill(); c.stroke();
+      c.fillStyle = c.strokeStyle; c.font = 'bold 8px Georgia, serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(sc[0] === 'pray' ? '+' : '♪', px, py + 0.5); c.globalAlpha = 1;
     }
-    const drawn = [];                                              // one label for exits side by side that lead to the same place
+    // exits off the edge: a red arrow and the place's name; doors within: a small mark and a name
+    const named = [];
     for (const e of exits()) {
-      if (!bits[e.y * m.w + e.x]) continue;
-      const px = ox + e.x * cell + cell / 2, py = oy + e.y * cell + cell / 2, been = !!(G.S.seen || {})[e.to];
-      c.fillStyle = '#ffd24a'; c.fillRect(px - 3, py - 3, 7, 7); c.fillStyle = '#1a1420'; c.fillRect(px - 1, py - 1, 3, 3);
-      if (e.edge && !drawn.some(q => q[0] === e.to && Math.abs(q[1] - e.x) + Math.abs(q[2] - e.y) <= 3)) { drawn.push([e.to, e.x, e.y]); label(c, (been ? nameOf(e.to) : '???'), px, py + (e.y >= m.h - 2 ? -24 : 7), been ? '#ffd24a' : '#9cc4ff'); }
+      if (!seen(e.x, e.y) || named.some(q => q[0] === e.to && Math.abs(q[1] - e.x) + Math.abs(q[2] - e.y) <= 3)) continue; named.push([e.to, e.x, e.y]);
+      const px = ox + (e.x + 0.5) * cell, py = oy + (e.y + 0.5) * cell, been = !!(G.S.seen || {})[e.to];
+      if (e.edge) { const dx = e.x <= 1 ? -1 : e.x >= m.w - 2 ? 1 : 0, dy = e.y <= 1 ? -1 : e.y >= m.h - 2 ? 1 : 0, ax = px + dx * 10, ay = py + dy * 10;
+        c.strokeStyle = '#8a2a1c'; c.fillStyle = '#8a2a1c'; c.lineWidth = 1.3; c.beginPath(); c.moveTo(px - dx * 4, py - dy * 4); c.lineTo(ax, ay); c.stroke();
+        c.beginPath(); c.moveTo(ax + dx * 4, ay + dy * 4); c.lineTo(ax - dy * 3.5 - dx, ay + dx * 3.5 - dy); c.lineTo(ax + dy * 3.5 - dx, ay - dx * 3.5 - dy); c.closePath(); c.fill();
+        const ly = dy > 0 ? py - 14 : dy < 0 ? py + 24 : py - 14, lx = dx ? px - dx * 34 : px + 30; lab(c, been ? nameOf(e.to) : 'the unknown', lx, ly, '#7a1a10', 11); }
+      else { c.fillStyle = '#2a2230'; c.beginPath(); c.moveTo(px, py - 4); c.lineTo(px + 3.5, py + 2.5); c.lineTo(px - 3.5, py + 2.5); c.closePath(); c.fill(); c.fillStyle = PAPER; c.fillRect(px - 1, py, 2, 2.5);
+        lab(c, been ? nameOf(e.to) : '?', px, py - 9, '#2a2230', 9); }
     }
-    for (const th of m.things) {                                   // prayer places (gold) and venues (rose), dim once used
-      const sc = th.def.abil && th.def.abil.script && th.def.abil.script[0]; if (!sc || (sc[0] !== 'pray' && sc[0] !== 'busk') || !bits[th.y * m.w + th.x]) continue;
-      const px = ox + th.x * cell + cell / 2, py = oy + th.y * cell + cell / 2, used = G.flag(sc[0] + '.' + sc[1]);
-      c.globalAlpha = used ? 0.45 : 1; c.fillStyle = sc[0] === 'pray' ? '#ffe07a' : '#f08aa6';
-      const r = Math.max(4.5, Math.min(11, cell * 0.42));
-      c.beginPath(); c.arc(px, py, r, 0, 7); c.fill(); c.strokeStyle = '#1a1420'; c.lineWidth = 1.5; c.stroke();
-      c.fillStyle = '#1a1420'; c.font = 'bold ' + Math.round(r * 1.7) + 'px monospace'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(sc[0] === 'pray' ? '+' : '♪', px, py + 0.5);
-      c.globalAlpha = 1;
-    }
-    const p = Field.p, blink = Math.floor(Date.now() / 300) % 2;
-    c.fillStyle = blink ? '#ffffff' : '#ff5a4a'; c.fillRect(ox + p.x * cell - 1, oy + p.y * cell - 1, cell + 2, cell + 2);
-    c.font = 'bold 16px ui-monospace, Menlo, Consolas, monospace'; c.fillStyle = '#e8c14a'; c.textAlign = 'left'; c.textBaseline = 'top';
-    c.fillText(nameOf(m.id), 4, 2);
-    c.textAlign = 'right'; c.fillStyle = '#9cc4ff'; c.fillText(Math.round(100 * seen / Math.max(1, m.w * m.h)) + '% explored', W - 4, 2);
+    // the party: the heroes as tiny miniatures where they stand, on an inked ground shadow
+    const p = Field.p, px = ox + (p.x + 0.5) * cell, py = oy + (p.y + 0.5) * cell;
+    const ids = G.S.party.map(mm => (G.D.classes[mm.id] && G.D.classes[mm.id].sprite) || mm.id), n4 = ids.length;
+    c.fillStyle = 'rgba(60,30,20,.28)'; c.beginPath(); c.ellipse(px, py + 3.5, 3 + n4 * 4, 3.8, 0, 0, 7); c.fill();
+    c.strokeStyle = 'rgba(168,40,28,.85)'; c.lineWidth = 1; c.setLineDash([2, 2]); c.beginPath(); c.ellipse(px, py + 3.5, 5 + n4 * 4, 5, 0, 0, 7); c.stroke(); c.setLineDash([]);
+    ids.forEach((id, i) => { const x = px + (i - (n4 - 1) / 2) * 7, y = py + (i % 2 ? 1.5 : -1.5); try { c.drawImage(B.piece(id, 0), x - 6, y - 15, 12, 19.2); } catch (e) { G.gfx.drawSprite(c, id, 'down', 0, x - 6, y - 10, 0.75); } });
+    lab(c, 'the party', px, py + 17, '#a8281c', 9);
+    // the frame: a double rule with corner marks
+    c.strokeStyle = 'rgba(60,40,25,.75)'; c.lineWidth = 1.2; c.strokeRect(6.5, 6.5, W - 13, H - 13); c.lineWidth = 0.5; c.strokeRect(9.5, 9.5, W - 19, H - 19);
+    for (const [x, y] of [[6, 6], [W - 6, 6], [6, H - 6], [W - 6, H - 6]]) { c.fillStyle = '#5a3c24'; c.beginPath(); c.moveTo(x, y - 4); c.lineTo(x + 4, y); c.lineTo(x, y + 4); c.lineTo(x - 4, y); c.closePath(); c.fill(); }
+    // the title box: the place's name, its region, how much has been walked
+    const reg = regionOf(m.id), sub = (reg ? reg.toUpperCase() + '  ·  ' : '') + Math.round(100 * cache.n / Math.max(1, m.w * m.h)) + ' PARTS IN 100 WALKED';
+    c.font = '8px Georgia, serif'; const sw = c.measureText(sub).width; c.font = 'italic 21px Georgia, serif'; const tw = Math.min(W - 120, Math.max(c.measureText(nameOf(m.id)).width, sw) + 30);
+    c.fillStyle = 'rgba(240,228,198,.94)'; c.fillRect(16, 14, tw, 40); c.strokeStyle = 'rgba(60,40,25,.8)'; c.lineWidth = 1; c.strokeRect(16.5, 14.5, tw - 1, 39); c.lineWidth = 0.5; c.strokeRect(19.5, 17.5, tw - 7, 33);
+    c.fillStyle = '#2a2230'; c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.fillText(nameOf(m.id), 16 + tw / 2, 37, tw - 16);
+    c.font = '8px Georgia, serif'; c.fillStyle = '#7a5a3a'; c.fillText(sub, 16 + tw / 2, 48, tw - 12);
+    // a compass rose
+    c.save(); c.translate(corners[0].x, corners[0].y); if (corners[0].k) { c.fillStyle = 'rgba(240,228,198,.9)'; c.beginPath(); c.arc(0, 0, 15, 0, 7); c.fill(); } c.strokeStyle = '#4a3220'; c.lineWidth = 0.7; c.beginPath(); c.arc(0, 0, 13, 0, 7); c.stroke(); c.beginPath(); c.arc(0, 0, 10, 0, 7); c.stroke();
+    for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 - Math.PI / 2, L = i % 2 ? 9 : 17; c.fillStyle = i % 2 ? '#8a6a4a' : (i === 0 ? '#a8281c' : '#3a2a1a'); c.beginPath(); c.moveTo(Math.cos(a) * L, Math.sin(a) * L); c.lineTo(Math.cos(a + 0.35) * 3.2, Math.sin(a + 0.35) * 3.2); c.lineTo(Math.cos(a - 0.35) * 3.2, Math.sin(a - 0.35) * 3.2); c.closePath(); c.fill(); }
+    c.fillStyle = '#3a2a1a'; c.font = 'bold 9px Georgia, serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('N', 0, -21); c.restore();
+    c.textAlign = 'left'; c.textBaseline = 'alphabetic';
   };
   /* ---------- the region map: a drawn map of the whole land ----------
      Every place has a fixed spot on one hand-laid map (logical 424 x 344). Rooms, shops and the deeper levels of a
@@ -309,8 +427,8 @@
     const show = v => {
       Menu.pane('<canvas class="mapcv" width="' + W + '" height="' + H + '"></canvas>');
       const cv = Menu.paneEl.querySelector('canvas'), draw = v === 0 ? Menu.drawArea : Menu.drawRegion; draw(cv);
-      clearInterval(timer); timer = setInterval(() => { if (cv.isConnected) draw(cv); else clearInterval(timer); }, v === 0 ? 300 : 120);
-      Menu.desc(v === 0 ? 'Gold squares: exits (??? = new). + Maren prays here, ♪ Finch plays here; faded until you rest.' : Menu.regionSummary());
+      clearInterval(timer); if (v !== 0) timer = setInterval(() => { if (cv.isConnected) draw(cv); else clearInterval(timer); }, 120);
+      Menu.desc(v === 0 ? 'Red arrows: the ways out. + Maren prays here, ♪ Finch plays here (faded until you rest); a rod marks a fishing spot.' : Menu.regionSummary());
     };
     for (;;) {
       show(view);

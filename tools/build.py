@@ -4,7 +4,7 @@ import glob
 import os
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SRC = ['core', 'gfx', 'audio', 'ui', 'field', 'puzzle', 'hunt', 'script', 'battle', 'board', 'shapes', 'tactics', 'bonds', 'quips', 'terrain', 'fieldfx', 'fieldlook', 'fielddetail', 'fieldlife', 'daynight', 'placefx', 'transitions', 'pieces', 'beasts', 'beasts2', 'heroes', 'heroic', 'heroic2', 'figures', 'bosslooks', 'beastmat', 'moodlines', 'icons', 'portraits', 'scenes', 'opening', 'epilogue', 'iso', 'table', 'tablefx', 'menu', 'handbook', 'bios', 'worldmap', 'main']
+SRC = ['core', 'gfx', 'audio', 'ui', 'field', 'puzzle', 'hunt', 'script', 'battle', 'board', 'shapes', 'tactics', 'bonds', 'quips', 'terrain', 'fieldfx', 'fieldlook', 'fielddetail', 'fieldlife', 'daynight', 'placefx', 'transitions', 'pieces', 'beasts', 'beasts2', 'heroes', 'heroic', 'heroic2', 'figures', 'bosslooks', 'beastmat', 'moodlines', 'icons', 'portraits', 'scenes', 'opening', 'epilogue', 'iso', 'table', 'tablefx', 'menu', 'handbook', 'bios', 'worldmap', 'pastimes', 'main']
 DATA = ['rules', 'items', 'bestiary', 'looks', 'portraits_oil']
 
 

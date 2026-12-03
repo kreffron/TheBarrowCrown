@@ -196,8 +196,43 @@ function drawConds(c) {
       c.restore(); } }
 }
 
+// ---------- the DM places the boss ----------
+// At the start of a boss fight (first try only), the boss's figure is not on the board: the DM's hand lowers it onto
+// its square, it lands with a knock and a puff of dust, and the hand lifts away as the name plate comes up.
+let hand = null;
+function drawHand(c, x, yTop, open) {      // the DM's sleeve and hand, reaching in from above
+  c.save(); c.fillStyle = '#1e1824'; c.beginPath(); c.moveTo(x - 9, -20); c.lineTo(x + 9, -20); c.lineTo(x + 8, yTop - 6); c.lineTo(x - 8, yTop - 6); c.closePath(); c.fill();
+  c.fillStyle = '#2a2234'; c.fillRect(x - 9, yTop - 9, 18, 4);
+  c.fillStyle = '#d6b49a'; c.strokeStyle = '#7a5040'; c.lineWidth = 0.7; c.beginPath(); c.ellipse(x, yTop, 7, 5.5, 0, 0, 7); c.fill(); c.stroke();
+  const sp = open ? 4 : 1.5; c.beginPath(); c.moveTo(x - 5, yTop + 2); c.lineTo(x - 3 - sp, yTop + 10); c.lineTo(x - 1 - sp, yTop + 10); c.lineTo(x - 2, yTop + 3); c.fill(); c.stroke();
+  c.beginPath(); c.moveTo(x + 4, yTop + 2); c.lineTo(x + 2 + sp, yTop + 10); c.lineTo(x + 4 + sp, yTop + 10); c.lineTo(x + 6, yTop + 2); c.fill(); c.stroke();
+  c.restore();
+}
+const DROP = 1000, LIFT = 700;
+function drawPlace(c) {
+  if (!hand) return; const a = G.time - hand.t0, land = hand.y - hand.bh + 3;
+  if (a < DROP) { const k = a / DROP, e = 1 - Math.pow(1 - k, 3), y = -hand.bh - 20 + (land + hand.bh + 20) * e - Math.sin(k * Math.PI) * 4;
+    c.drawImage(hand.img, hand.x - hand.bw / 2, y, hand.bw, hand.bh); drawHand(c, hand.x, y + 2, false); return; }
+  const k = (a - DROP - 200) / LIFT; if (k >= 1) { hand = null; return; }
+  drawHand(c, hand.x, land + 2 - (k > 0 ? (land + 60) * k * k : 0), true);
+}
+B.placeBoss = async function () {
+  const bo = B.bossUnit; if (!on() || !bo || bo.down || bo.gone) return;
+  for (let i = 0; i < 10 && bo.px == null; i++) await G.sleep(30);
+  if (bo.px == null) return;
+  const sz = B.pieceSize(bo);
+  try {
+    hand = { img: B.piece(bo.sprite, 3), bw: 20 * sz, bh: 32 * sz, t0: G.time, x: bo.px, y: bo.py }; bo.gone = true;
+    G.audio.sfx('select'); await G.sleep(DROP);
+  } finally { bo.gone = false; }
+  B.shakeT = G.time; B.shakeAmp = 3; G.audio.sfx('hit');
+  if (B.spark) for (let i = 0; i < 3; i++) B.spark(hand ? hand.x + (i - 1) * 6 : bo.px, bo.py, '#c8b890', 8, 30, 500, 10);
+  await G.sleep(250);
+};
+
 // the order over the board: the candle's dimming, then the conditions on the figures, then the dice on top
 const ib = B.isoBoard; B.isoBoard = function (c) { const r = ib.apply(this, arguments);
   if (on() && G.opts.tablefx !== false) { drawLamp(c); drawConds(c); drawDice(c); }
+  if (hand) drawPlace(c);
   return r; };
 })();
