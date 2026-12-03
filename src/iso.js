@@ -78,7 +78,7 @@
   B.buildViewButtons = function () {
     if (B.viewEl) B.viewEl.remove();
     const el = UI.el('div', 'bview');
-    const kb = G.bindings(), key = id => (kb[id] || [])[0] ? G.keyName(kb[id][0]) : '';
+    const key = id => G.btn(id);
     const btn = (txt, title, fn, id) => { const b = UI.el('button', 'bvb', txt); b.title = title + (key(id) ? ' (' + key(id) + ')' : ''); if (key(id)) b.dataset.key = key(id); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (G.audio) G.audio.unlock(); fn(); }); el.appendChild(b); return b; };
     B.viewBtn = btn('', 'Switch board view', () => B.toggleView(), 'bview');
     B.threatBtn = btn('⚔', 'Show where enemies can strike next turn', () => B.toggleThreat(), 'threat');

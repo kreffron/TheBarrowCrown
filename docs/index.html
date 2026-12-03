@@ -327,7 +327,7 @@ body.nb .win .qdone { color: #8f826e; } body.nb .pcell .ps em { color: #f6efe0; 
 .bonesbox { left: 50%; top: 50%; transform: translate(-50%, -50%); width: 196rem; z-index: 30; padding: 5rem 8rem 6rem; text-align: center; }
 .bonesbox .bh { font-family: Georgia, serif; font-style: italic; font-size: 9rem; margin-bottom: 2rem; }
 .bonesbox canvas { display: block; width: 180rem; height: 84rem; margin: 0 auto; }
-.bonesbox .bb { display: flex; justify-content: center; gap: 14rem; margin-top: 3rem; }
+.bonesbox .bb { display: flex; justify-content: center; gap: 10rem; margin-top: 3rem; }
 .bonesbox .bbtn { padding: 1rem 10rem; border: 1rem solid currentColor; border-radius: 2rem; cursor: pointer; font-size: 8rem; opacity: .75; }
 .bonesbox .bbtn.sel { opacity: 1; background: rgba(150,110,40,.22); } .bonesbox .bbtn.dim { opacity: .35; }
 .bonesbox .bt { font-size: 7rem; min-height: 9rem; margin-top: 3rem; }
@@ -649,7 +649,11 @@ G.loadOpts = () => {
   G.opts.keysV = 3;
 };
 // '{a}', '{b}', '{menu}' and so on in a message become the key bound to that action ('Press {a}' -> 'Press E').
-G.keyText = s => String(s).replace(/\{([a-z_]+)\}/g, (m, id) => { const k = (G.bindings()[id] || [])[0]; return k ? G.keyName(k) : m; });
+// The name of the button for an action, as the player sees it: on a touch screen the on-screen A and B buttons stand
+// for confirm and back, so those read 'A' and 'B'; otherwise (and for every other action) the first key bound to it.
+G.isTouch = () => !!(document.body && document.body.classList.contains('touch'));
+G.btn = id => { if ((id === 'a' || id === 'b') && G.isTouch()) return id.toUpperCase(); const k = (G.bindings()[id] || [])[0]; return k ? G.keyName(k) : ''; };
+G.keyText = s => String(s).replace(/\{([a-z_]+)\}/g, (m, id) => G.btn(id) || m);
 G.saveOpts = () => { try { localStorage.setItem('barrowcrown.opts', JSON.stringify(G.opts)); } catch (e) { /* ignore */ } };
 
 /* ---------- input ---------- */
@@ -1987,7 +1991,7 @@ Field.hasUse = th => { const d = th.def;
 Field.drawPrompt = function (c, cx, cy) {
   if (G.opts.prompts === false || G.busy || G.modals.length || G.cine || Field.hideP || Field.p.moving) return;
   const th = Field.target(); if (!th || !Field.hasUse(th)) return;
-  const k = G.keyName((G.bindings().a || [])[0] || 'z'), T = 16;
+  const k = G.btn('a') || 'Z', T = 16;
   const x = Math.round((th.x + th.ox * th.mt) * T - cx) + 11, y = Math.round((th.y + th.oy * th.mt) * T - cy) - 9 + (Math.floor(G.time / 400) % 2);
   c.font = 'bold 7px ui-monospace, Menlo, monospace'; const w = Math.max(7, Math.ceil(c.measureText(k).width) + 4);
   c.fillStyle = '#120c18'; c.fillRect(x - 1, y - 1, w + 2, 10);
@@ -7120,12 +7124,12 @@ const fade0 = UI.fade; UI.fade = function (out) { if (!out) clear(); return fade
     }
   }
   B.RES = 4;                                                  // the battle canvas is drawn at RES times the game's 320x240
-  // Match the battle canvas to the screen pixels it fills (2x to 6x), so the board and figures are painted at the size
+  // Match the battle canvas to the screen pixels it fills (2x to 4x), so the board and figures are painted at the size
   // they are seen and never stretched or squeezed into blocky, jagged edges. Called when a fight starts and on resize.
   B.fitRes = function () {
     const cv = G.cv; if (!cv) return;
     const r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
-    const res = r.width > 0 ? Math.max(2, Math.min(6, Math.round(r.width * dpr / 320 * 4) / 4)) : 4;
+    const res = r.width > 0 ? Math.max(2, Math.min(4, Math.round(r.width * dpr / 320 * 4) / 4)) : 4;   // (at most 4x: past that the cost climbs steeply on phones for little gain)
     if (res !== B.RES || cv.width !== Math.round(320 * res)) { B.RES = res; B.boardCache = null; cv.width = Math.round(320 * res); cv.height = Math.round(240 * res); }
     cv.classList.add('smooth');
   };
@@ -7795,12 +7799,14 @@ const fade0 = UI.fade; UI.fade = function (out) { if (!out) clear(); return fade
   function drawLight(c, dt) {
     const amb = B.ambient(), t = G.time / 1000, torches = B.torches();
     if (!amb) return;
-    const Wd = Math.round(320 * B.RES), Hd = Math.round(240 * B.RES);
-    if (!lightCv || lightCv.width !== Wd) { lightCv = document.createElement('canvas'); lightCv.width = Wd; lightCv.height = Hd; }
+    // The light layer is all soft gradients, so it is drawn small (one pixel per game pixel, about 1/9 to 1/36 of the
+    // screen's pixels) and stretched over the board with smoothing: it looks the same and costs a fraction as much.
+    const LS = 1, Wd = 320 * LS, Hd = 240 * LS;
+    if (!lightCv) { lightCv = document.createElement('canvas'); lightCv.width = Wd; lightCv.height = Hd; }
     const l = lightCv.getContext('2d'), glows = [];
     l.setTransform(1, 0, 0, 1, 0, 0); l.globalCompositeOperation = 'source-over'; l.clearRect(0, 0, Wd, Hd);
     l.fillStyle = 'rgba(' + amb[0] + ',' + amb[1] + ',' + amb[2] + ',' + amb[3] + ')'; l.fillRect(0, 0, Wd, Hd);
-    l.setTransform(B.RES, 0, 0, B.RES, 0, 0); l.globalCompositeOperation = 'destination-out';
+    l.setTransform(LS, 0, 0, LS, 0, 0); l.globalCompositeOperation = 'destination-out';
     const hole = (x, y, r, s) => { if (r <= 0 || s <= 0) return; const g = l.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, 'rgba(0,0,0,' + s + ')'); g.addColorStop(0.5, 'rgba(0,0,0,' + (s * 0.6) + ')'); g.addColorStop(1, 'rgba(0,0,0,0)'); l.fillStyle = g; l.beginPath(); l.arc(x, y, r, 0, 7); l.fill(); };
     for (const o of B.c) {
       if (o.gone || o.px == null) continue;
@@ -7827,7 +7833,7 @@ const fade0 = UI.fade; UI.fade = function (out) { if (!out) clear(); return fade
       hole(p.x, p.y, r, 0.95 * (1 - a * 0.7));
       glows.push([p.x, p.y, r * 0.75, rgbOf(v.color), 0.3 * (1 - a)]);
     }
-    c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(lightCv, 0, 0); c.restore();
+    c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'low'; c.drawImage(lightCv, 0, 0, Math.round(320 * B.RES), Math.round(240 * B.RES)); c.restore();
     c.save(); c.globalCompositeOperation = 'lighter';
     for (const [x, y, r, col, s] of glows) { const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, 'rgba(' + col + ',' + s + ')'); g.addColorStop(1, 'rgba(' + col + ',0)'); c.fillStyle = g; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); }
     c.restore();
@@ -7921,19 +7927,26 @@ const fade0 = UI.fade; UI.fade = function (out) { if (!out) clear(); return fade
   }
   B.faceURL = face;
   // While the player is idle, paint ahead the faces dialogue will ask for: the four heroes, usual and in each mood.
+  // Each one is a heavy paint (tens of milliseconds, several times that on a phone), so one is done only once the
+  // party has stood still for a second outside battles and scenes, where a short pause is not felt; never mid-walk.
   B.warmFaces = function () {
     if (B._warming || !(B.figHeroic && B.figHeroic()) || !(G.S && G.S.party)) return; B._warming = true;
     const todo = [];
     for (const m of G.S.party) todo.push([m.id, 'piece']);                                   // their battle figures first
     for (const m of G.S.party) for (const md of [null, 'happy', 'sad', 'worried', 'angry']) todo.push([m.id, md]);
-    const idle = window.requestIdleCallback || (f => setTimeout(() => f({ timeRemaining: () => 8 }), 400));
-    const step = dl => {
-      if (G.scene === 'battle' || G.busy) { idle(step, { timeout: 4000 }); return; }   // not while a battle or a scene is running
-      const job = todo.shift(); if (!job) { B._warming = false; return; }
-      try { if (job[1] === 'piece') B.piece(job[0], 0); else face(job[0], 0, job[1]); } catch (e) { }
-      idle(step, { timeout: 4000 });
+    const idle = window.requestIdleCallback || (f => setTimeout(() => f({ timeRemaining: () => 8 }), 0));
+    let still = 0;
+    const poll = () => {
+      const moving = G.scene === 'field' && Field.p && (Field.p.moving || G.held && Object.values(G.held).some(Boolean));
+      if (G.scene === 'battle' || G.busy || G.cine || moving) still = 0; else still += 250;
+      if (still < 1000) { setTimeout(poll, 250); return; }
+      idle(() => {
+        const job = todo.shift(); if (!job) { B._warming = false; return; }
+        try { if (job[1] === 'piece') B.piece(job[0], 0); else face(job[0], 0, job[1]); } catch (e) { /* a face that cannot be painted yet is painted when first asked for */ }
+        setTimeout(poll, 250);
+      }, { timeout: 600 });
     };
-    idle(step, { timeout: 4000 });
+    setTimeout(poll, 250);
   };
   B.paintHi = (n, sd, ks) => paintHi(n, sd, ks);
   // a person or beast painted again at ks times the layout, for a sharp portrait (heroic style only)
@@ -12149,7 +12162,7 @@ const Scenes = G.scenes = {};
   B.buildViewButtons = function () {
     if (B.viewEl) B.viewEl.remove();
     const el = UI.el('div', 'bview');
-    const kb = G.bindings(), key = id => (kb[id] || [])[0] ? G.keyName(kb[id][0]) : '';
+    const key = id => G.btn(id);
     const btn = (txt, title, fn, id) => { const b = UI.el('button', 'bvb', txt); b.title = title + (key(id) ? ' (' + key(id) + ')' : ''); if (key(id)) b.dataset.key = key(id); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (G.audio) G.audio.unlock(); fn(); }); el.appendChild(b); return b; };
     B.viewBtn = btn('', 'Switch board view', () => B.toggleView(), 'bview');
     B.threatBtn = btn('⚔', 'Show where enemies can strike next turn', () => B.toggleThreat(), 'threat');
@@ -12672,7 +12685,8 @@ const Scenes = G.scenes = {};
     corr: 'Roll for initiative. Corr has been waiting all campaign.', corr_shaken: 'Again, then. Roll.', corrveyra: 'Roll for initiative. This is the one I was saving.',
     king: 'Roll for initiative. All of it comes down to this.' };
   // he speaks in the dialogue box with his portrait, as everywhere else in the game; the camera holds wide while he does
-  T.speak = async (text, mood) => { if (G.fast || !(G.opts.table !== false && G.opts.bview !== 'flat')) return; T.speaking = true; try { await UI.say('The Dungeon Master', text, mood || 'happy'); } finally { T.speaking = false; } };
+  T.speak = async (text) => { if (G.fast || !(G.opts.table !== false && G.opts.bview !== 'flat')) return; T.speaking = true; try { await UI.say('The Dungeon Master', text); }   // (UI.say's third argument keeps the box open: not wanted here)
+  finally { T.speaking = false; } };
   T.opener = async () => { const l = OPENERS[B.gid]; if (l && T.players()) { T.reactTo('cruel'); await T.speak(l); } };
   // and when it ends
   T.won = async () => { if (!T.dmOn()) return; T.reactTo('sour'); if (T.players()) await T.speak(['Well played.', 'Hm. Fine. Well played.', 'I had more for that one.'][Math.floor(Math.random() * 3)], 'usual'); };
@@ -13908,7 +13922,7 @@ Menu.shop = async function (shopId) {
   // A page that scrolls: ↑/↓ a line, ←/→ a screen, OK or Back to close. The wheel and a swipe work too.
   Menu.read = function (title, html) {
     return new Promise(resolve => {
-      const el = UI.el('div', 'win hb', '<div class="hb-title">' + esc(title) + '<span class="dim"> · ↑↓ scroll · ' + esc(G.keyName((G.bindings().b || [])[0])) + ' close</span></div><div class="hb-body">' + html + '</div>');
+      const el = UI.el('div', 'win hb', '<div class="hb-title">' + esc(title) + '<span class="dim"> · ↑↓ scroll · ' + esc(G.btn('b')) + ' close</span></div><div class="hb-body">' + html + '</div>');
       const shade = UI.el('div', 'shade'); UI.root.appendChild(shade); UI.root.appendChild(el);
       const body = el.querySelector('.hb-body'), step = () => body.clientHeight;
       const m = { press(b) {
@@ -13950,7 +13964,7 @@ Menu.shop = async function (shopId) {
     for (;;) {
       const p = await UI.menu({ title: 'Biographies (' + list.length + ')', cls: 'journal', style: Menu.NAV + 'width:110rem;max-height:188rem;', start, items,
         onMove: it => { const e = list.find(x => x.id === it.value); if (!e) return; const ps = Menu.bioParas(e);
-          Menu.pane(head(e) + '<div class="biotext">' + UI.esc(ps[0] || '') + '</div><div class="dim">' + (ps.length > 1 ? 'Press ' + UI.esc(G.keyName((G.bindings().a || [])[0])) + ' or tap to read on.' : '') + '</div>', 'journal'); Menu.desc(''); } });
+          Menu.pane(head(e) + '<div class="biotext">' + UI.esc(ps[0] || '') + '</div><div class="dim">' + (ps.length > 1 ? 'Press ' + UI.esc(G.btn('a')) + ' or tap to read on.' : '') + '</div>', 'journal'); Menu.desc(''); } });
       if (p == null) return;
       start = items.findIndex(it => it.value === p);
       const e = list.find(x => x.id === p), ps = Menu.bioParas(e);
@@ -14592,7 +14606,7 @@ const pr0 = Field.drawPrompt; Field.drawPrompt = function (c, cx, cy) {
   pr0.apply(this, arguments);
   if (G.opts.prompts === false || G.busy || G.modals.length || G.cine || Field.hideP || Field.p.moving) return;
   const f = front(); if (!(canFish(f) || (!Field.target() && canBones(f)))) return;
-  const k = G.keyName((G.bindings().a || [])[0] || 'z'), x = Math.round(f[0] * 16 - cx) + 11, y = Math.round(f[1] * 16 - cy) - 9 + (Math.floor(G.time / 400) % 2);
+  const k = G.btn('a') || 'Z', x = Math.round(f[0] * 16 - cx) + 11, y = Math.round(f[1] * 16 - cy) - 9 + (Math.floor(G.time / 400) % 2);
   c.font = 'bold 7px ui-monospace, Menlo, monospace'; const w = Math.max(7, Math.ceil(c.measureText(k).width) + 4);
   c.fillStyle = '#120c18'; c.fillRect(x - 1, y - 1, w + 2, 10); c.fillStyle = '#f6f0e2'; c.fillRect(x, y, w, 8);
   c.fillStyle = '#120c18'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(k, x + w / 2, y + 4.5); c.textBaseline = 'alphabetic'; c.textAlign = 'left';
@@ -14686,7 +14700,10 @@ async function cook() {
 const cmd0 = G.cmd; G.cmd = async function (c, ctx) {
   if (c && c[0] === 'camp' && fishIn().length) {
     const i = await UI.choice(null, 'A good fire pit, and you have fish' + (G.S.meal ? '. (You are still full from the ' + D().recipes.find(r => r.id === G.S.meal).name + '.)' : '.'), ['Cook a meal', 'Make camp', 'Leave']);
-    if (i === 0) { await cook(); return; } if (i !== 1) return;
+    if (i === 0) {   // cook, then (if a camp can be made here) go straight on to making camp, which asks as usual
+      if (!await cook()) return;
+      const k = 'campUsed.' + ((ctx && ctx.thing && ctx.thing.key) || G.S.map); if (G.flag(k) || !G.has('campkit')) return;
+    } else if (i !== 1) return;
   }
   return cmd0.apply(this, arguments);
 };
@@ -14707,11 +14724,11 @@ async function bones(f) {
   const stakes = [5, 10, 25], gold = G.S.gold;
   const s = await UI.choice(opp, 'A game of Bones? One die, first to twenty. Roll all you like, but the skull takes the pot. ' + G.pick(folk.lines), stakes.map(n => 'Play for ' + n + ' gold' + (gold < n ? ' (you have ' + gold + ')' : '')).concat(['Not tonight']));
   const stake = stakes[s]; if (!stake) return; if (gold < stake) { await UI.say(opp, 'Come back when your purse is heavier.'); return; }
-  const box = panel('bonesbox', '<div class="bh">Bones · first to 20 · ' + stake + ' gold</div><canvas width="560" height="260"></canvas><div class="bb"><span class="bbtn" data-k="roll">Roll</span><span class="bbtn" data-k="hold">Hold</span></div><div class="bt"></div>');
+  const box = panel('bonesbox', '<div class="bh">Bones · first to 20 · ' + stake + ' gold</div><canvas width="560" height="260"></canvas><div class="bb"><span class="bbtn" data-k="roll">Roll</span><span class="bbtn" data-k="hold">Hold</span><span class="bbtn" data-k="leave">Leave</span></div><div class="bt"></div>');
   const cv = box.querySelector('canvas'), cc = cv.getContext('2d'), bt = box.querySelector('.bt'), btns = [...box.querySelectorAll('.bbtn')];
   let sel = 0, key = null; const setSel = i => { sel = i; btns.forEach((b, j) => b.classList.toggle('sel', j === sel)); }; setSel(0);
   btns.forEach((b, j) => b.addEventListener('click', () => { setSel(j); key = 'a'; }));
-  const done = keys(b => { if (b === 'left' || b === 'up') setSel(0); else if (b === 'right' || b === 'down') setSel(1); else key = b; G.audio.sfx('move'); });
+  const done = keys(b => { if (b === 'left' || b === 'up') setSel(Math.max(0, sel - 1)); else if (b === 'right' || b === 'down') setSel(Math.min(btns.length - 1, sel + 1)); else key = b; G.audio.sfx('move'); });
   const st = { me: 0, op: 0, pot: 0, turn: 'me', die: 6, rolling: 0, skull: 0 }, col = { me: ['#efe6cc', '#2a1a1a'], op: ['#2a2024', '#efe6cc'] };
   let alive = true;
   (async function draw() { while (alive) { await frame(); const t = performance.now();
@@ -14731,8 +14748,14 @@ async function bones(f) {
     st.turn = who; st.pot = 0; const other = who === 'me' ? 'op' : 'me';
     for (;;) {
       let roll = true;
-      if (who === 'me') { btns.forEach(b => b.classList.remove('dim')); bt.textContent = st.pot ? 'Roll again, or hold ' + st.pot + '?' : 'Your throw.';
-        key = null; while (!key) await frame(); const k = key; key = null; if (k === 'b' || (k === 'a' && sel === 1)) roll = false; if (k !== 'a' && k !== 'b') continue; if (!roll && !st.pot) continue; }
+      if (who === 'me') { btns.forEach(b => b.classList.remove('dim')); bt.textContent = st.leaving ? 'Leave the table and lose your ' + stake + ' gold? ' + (G.isTouch() ? 'Tap Leave' : 'Press ' + G.btn('b')) + ' again.' : st.pot ? 'Roll again, or hold ' + st.pot + '?' : 'Your throw.';
+        key = null; while (!key) await frame(); const k = key; key = null; if (k !== 'a' && k !== 'b') continue;
+        // leaving: the Leave button, or B with nothing in the pot; asked once more, since it gives up the stake
+        if ((k === 'a' && sel === 2) || (k === 'b' && !st.pot)) {
+          if (st.leaving) { st.quit = true; return; }
+          st.leaving = true; setSel(2); continue;
+        }
+        st.leaving = false; if (k === 'b' || (k === 'a' && sel === 1)) roll = false; if (!roll && !st.pot) continue; }
       else { btns.forEach(b => b.classList.add('dim')); await rw(650); let want = folk.hold; if (st[other] >= 15) want += 5; if (st.op + st.pot >= 20) want = 0; roll = st.pot < want; bt.textContent = roll ? opp + ' throws…' : opp + ' holds.'; }
       if (!roll) { st[who] += st.pot; st.pot = 0; G.audio.sfx('coin'); await rw(500); return; }
       const v = await throwDie();
@@ -14741,12 +14764,12 @@ async function bones(f) {
     }
   };
   let won = null;
-  try { while (st.me < 20 && st.op < 20) { await turnOf('me'); if (st.me >= 20) break; await turnOf('op'); } won = st.me >= 20; }
+  try { while (st.me < 20 && st.op < 20) { await turnOf('me'); if (st.quit || st.me >= 20) break; await turnOf('op'); } won = !st.quit && st.me >= 20; }
   finally { alive = false; done(); }
   box.remove();
   if (won) { G.S.gold += stake; G.audio.sfx('win'); G.S.bonesBeat = Object.assign(G.S.bonesBeat || {}, { [opp]: 1 }); await UI.say(opp, G.pick(['Well thrown.', 'Hm. Again some other night.', 'Take it. You earned it.'])); UI.toast('Won ' + stake + ' gold at Bones.');
     G.deed('bones'); if (Object.keys(G.S.bonesBeat).length >= 5) G.deed('bonesall'); }
-  else { G.S.gold -= stake; G.S.bonesLost = (G.S.bonesLost || 0) + stake; G.audio.sfx('lose'); await UI.say(opp, G.pick(['The bones like me tonight.', 'Better luck next time.', 'Ha!'])); UI.toast('Lost ' + stake + ' gold at Bones.'); if (G.S.bonesLost >= 60) G.deed('broke'); }
+  else { G.S.gold -= stake; G.S.bonesLost = (G.S.bonesLost || 0) + stake; G.audio.sfx('lose'); await UI.say(opp, st.quit ? G.pick(['Leaving already? The pot is mine, then.', 'Suit yourself. I will keep the stake.']) : G.pick(['The bones like me tonight.', 'Better luck next time.', 'Ha!'])); UI.toast('Lost ' + stake + ' gold at Bones.'); if (G.S.bonesLost >= 60) G.deed('broke'); }
 }
 Field.fishState = F;   // (for the tests)
 })();

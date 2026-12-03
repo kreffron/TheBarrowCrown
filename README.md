@@ -225,8 +225,8 @@ or all at once.
 
 ## Battle graphics
 
-The battle canvas is drawn at the screen's resolution, 2x to 6x (B.RES, set by B.fitRes in src/pieces.js on each fight and on resize), so text, bars and effects are sharp. Over the board:
-a light layer (B.ambient by setting, darker on dark maps) with pools of light around pieces and spells; wall
+The battle canvas is drawn at the screen's resolution, 2x to 4x (B.RES, set by B.fitRes in src/pieces.js on each fight and on resize), so text, bars and effects are sharp. Over the board:
+a light layer (B.ambient by setting, darker on dark maps; drawn at the game's own 320x240 and stretched, since it is all soft gradients) with pools of light around pieces and spells; wall
 torches in caves, crypts, sewers, throne rooms and taverns; low fog in fens and crypts; sunbeams outdoors. The piece
 whose turn it is has a gold outline, and the piece being aimed at a red (or green) one. A boss fight opens with a
 name plate, and each new round with a banner. Critical hits and knockouts give a short push in on the target.
@@ -1088,10 +1088,12 @@ same order).
   are loot: sell them, or cook them.
 - **The camp pot**: at a campsite with fish in the bag, cook one of `G.D.recipes` (cheapest fish used first, never the
   Golden Carp unless asked for). Some heal now; each gives everyone a start in the next fight (`B.mealStart`, called
-  from `B.run`): Regen, Inspired, Guard or Blessed. One meal at a time (`G.S.meal`).
+  from `B.run`): Regen, Inspired, Guard or Blessed. One meal at a time (`G.S.meal`). After cooking, if a camp can be
+  made there (a Camp Kit, and the spot not used since the last inn), the usual make-camp question follows.
 - **Bones** at the inn tables (`G.D.bonesDefault` maps): one die, first to 20; every roll adds to the pot, the skull
   (a 1) loses it; hold to bank. 5, 10 or 25 gold against whoever sits there (`G.D.bonesFolk`: how big a pot each is
-  happy to hold, pushing harder when you near 20).
+  happy to hold, pushing harder when you near 20). Leave (the button, or B with nothing in the pot), asked once more,
+  gives up the stake.
 - **Deeds** (`G.D.deeds`, `G.S.deeds` by chapter, `G.deed(id)`): won without a hit, in the first round, a natural 20
   on the killing blow, 25 damage in a blow, last one standing, three natural 1s, first catch, ten fish, the Golden
   Carp, the boot, a meal, every meal, a game of Bones, five players beaten, 60 gold lost, twenty places, the roads at

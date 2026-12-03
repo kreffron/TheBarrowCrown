@@ -177,7 +177,7 @@ const pr0 = Field.drawPrompt; Field.drawPrompt = function (c, cx, cy) {
   pr0.apply(this, arguments);
   if (G.opts.prompts === false || G.busy || G.modals.length || G.cine || Field.hideP || Field.p.moving) return;
   const f = front(); if (!(canFish(f) || (!Field.target() && canBones(f)))) return;
-  const k = G.keyName((G.bindings().a || [])[0] || 'z'), x = Math.round(f[0] * 16 - cx) + 11, y = Math.round(f[1] * 16 - cy) - 9 + (Math.floor(G.time / 400) % 2);
+  const k = G.btn('a') || 'Z', x = Math.round(f[0] * 16 - cx) + 11, y = Math.round(f[1] * 16 - cy) - 9 + (Math.floor(G.time / 400) % 2);
   c.font = 'bold 7px ui-monospace, Menlo, monospace'; const w = Math.max(7, Math.ceil(c.measureText(k).width) + 4);
   c.fillStyle = '#120c18'; c.fillRect(x - 1, y - 1, w + 2, 10); c.fillStyle = '#f6f0e2'; c.fillRect(x, y, w, 8);
   c.fillStyle = '#120c18'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(k, x + w / 2, y + 4.5); c.textBaseline = 'alphabetic'; c.textAlign = 'left';
@@ -271,7 +271,10 @@ async function cook() {
 const cmd0 = G.cmd; G.cmd = async function (c, ctx) {
   if (c && c[0] === 'camp' && fishIn().length) {
     const i = await UI.choice(null, 'A good fire pit, and you have fish' + (G.S.meal ? '. (You are still full from the ' + D().recipes.find(r => r.id === G.S.meal).name + '.)' : '.'), ['Cook a meal', 'Make camp', 'Leave']);
-    if (i === 0) { await cook(); return; } if (i !== 1) return;
+    if (i === 0) {   // cook, then (if a camp can be made here) go straight on to making camp, which asks as usual
+      if (!await cook()) return;
+      const k = 'campUsed.' + ((ctx && ctx.thing && ctx.thing.key) || G.S.map); if (G.flag(k) || !G.has('campkit')) return;
+    } else if (i !== 1) return;
   }
   return cmd0.apply(this, arguments);
 };
@@ -292,11 +295,11 @@ async function bones(f) {
   const stakes = [5, 10, 25], gold = G.S.gold;
   const s = await UI.choice(opp, 'A game of Bones? One die, first to twenty. Roll all you like, but the skull takes the pot. ' + G.pick(folk.lines), stakes.map(n => 'Play for ' + n + ' gold' + (gold < n ? ' (you have ' + gold + ')' : '')).concat(['Not tonight']));
   const stake = stakes[s]; if (!stake) return; if (gold < stake) { await UI.say(opp, 'Come back when your purse is heavier.'); return; }
-  const box = panel('bonesbox', '<div class="bh">Bones · first to 20 · ' + stake + ' gold</div><canvas width="560" height="260"></canvas><div class="bb"><span class="bbtn" data-k="roll">Roll</span><span class="bbtn" data-k="hold">Hold</span></div><div class="bt"></div>');
+  const box = panel('bonesbox', '<div class="bh">Bones · first to 20 · ' + stake + ' gold</div><canvas width="560" height="260"></canvas><div class="bb"><span class="bbtn" data-k="roll">Roll</span><span class="bbtn" data-k="hold">Hold</span><span class="bbtn" data-k="leave">Leave</span></div><div class="bt"></div>');
   const cv = box.querySelector('canvas'), cc = cv.getContext('2d'), bt = box.querySelector('.bt'), btns = [...box.querySelectorAll('.bbtn')];
   let sel = 0, key = null; const setSel = i => { sel = i; btns.forEach((b, j) => b.classList.toggle('sel', j === sel)); }; setSel(0);
   btns.forEach((b, j) => b.addEventListener('click', () => { setSel(j); key = 'a'; }));
-  const done = keys(b => { if (b === 'left' || b === 'up') setSel(0); else if (b === 'right' || b === 'down') setSel(1); else key = b; G.audio.sfx('move'); });
+  const done = keys(b => { if (b === 'left' || b === 'up') setSel(Math.max(0, sel - 1)); else if (b === 'right' || b === 'down') setSel(Math.min(btns.length - 1, sel + 1)); else key = b; G.audio.sfx('move'); });
   const st = { me: 0, op: 0, pot: 0, turn: 'me', die: 6, rolling: 0, skull: 0 }, col = { me: ['#efe6cc', '#2a1a1a'], op: ['#2a2024', '#efe6cc'] };
   let alive = true;
   (async function draw() { while (alive) { await frame(); const t = performance.now();
@@ -316,8 +319,14 @@ async function bones(f) {
     st.turn = who; st.pot = 0; const other = who === 'me' ? 'op' : 'me';
     for (;;) {
       let roll = true;
-      if (who === 'me') { btns.forEach(b => b.classList.remove('dim')); bt.textContent = st.pot ? 'Roll again, or hold ' + st.pot + '?' : 'Your throw.';
-        key = null; while (!key) await frame(); const k = key; key = null; if (k === 'b' || (k === 'a' && sel === 1)) roll = false; if (k !== 'a' && k !== 'b') continue; if (!roll && !st.pot) continue; }
+      if (who === 'me') { btns.forEach(b => b.classList.remove('dim')); bt.textContent = st.leaving ? 'Leave the table and lose your ' + stake + ' gold? ' + (G.isTouch() ? 'Tap Leave' : 'Press ' + G.btn('b')) + ' again.' : st.pot ? 'Roll again, or hold ' + st.pot + '?' : 'Your throw.';
+        key = null; while (!key) await frame(); const k = key; key = null; if (k !== 'a' && k !== 'b') continue;
+        // leaving: the Leave button, or B with nothing in the pot; asked once more, since it gives up the stake
+        if ((k === 'a' && sel === 2) || (k === 'b' && !st.pot)) {
+          if (st.leaving) { st.quit = true; return; }
+          st.leaving = true; setSel(2); continue;
+        }
+        st.leaving = false; if (k === 'b' || (k === 'a' && sel === 1)) roll = false; if (!roll && !st.pot) continue; }
       else { btns.forEach(b => b.classList.add('dim')); await rw(650); let want = folk.hold; if (st[other] >= 15) want += 5; if (st.op + st.pot >= 20) want = 0; roll = st.pot < want; bt.textContent = roll ? opp + ' throws…' : opp + ' holds.'; }
       if (!roll) { st[who] += st.pot; st.pot = 0; G.audio.sfx('coin'); await rw(500); return; }
       const v = await throwDie();
@@ -326,12 +335,12 @@ async function bones(f) {
     }
   };
   let won = null;
-  try { while (st.me < 20 && st.op < 20) { await turnOf('me'); if (st.me >= 20) break; await turnOf('op'); } won = st.me >= 20; }
+  try { while (st.me < 20 && st.op < 20) { await turnOf('me'); if (st.quit || st.me >= 20) break; await turnOf('op'); } won = !st.quit && st.me >= 20; }
   finally { alive = false; done(); }
   box.remove();
   if (won) { G.S.gold += stake; G.audio.sfx('win'); G.S.bonesBeat = Object.assign(G.S.bonesBeat || {}, { [opp]: 1 }); await UI.say(opp, G.pick(['Well thrown.', 'Hm. Again some other night.', 'Take it. You earned it.'])); UI.toast('Won ' + stake + ' gold at Bones.');
     G.deed('bones'); if (Object.keys(G.S.bonesBeat).length >= 5) G.deed('bonesall'); }
-  else { G.S.gold -= stake; G.S.bonesLost = (G.S.bonesLost || 0) + stake; G.audio.sfx('lose'); await UI.say(opp, G.pick(['The bones like me tonight.', 'Better luck next time.', 'Ha!'])); UI.toast('Lost ' + stake + ' gold at Bones.'); if (G.S.bonesLost >= 60) G.deed('broke'); }
+  else { G.S.gold -= stake; G.S.bonesLost = (G.S.bonesLost || 0) + stake; G.audio.sfx('lose'); await UI.say(opp, st.quit ? G.pick(['Leaving already? The pot is mine, then.', 'Suit yourself. I will keep the stake.']) : G.pick(['The bones like me tonight.', 'Better luck next time.', 'Ha!'])); UI.toast('Lost ' + stake + ' gold at Bones.'); if (G.S.bonesLost >= 60) G.deed('broke'); }
 }
 Field.fishState = F;   // (for the tests)
 })();

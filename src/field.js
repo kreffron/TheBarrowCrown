@@ -165,7 +165,7 @@ Field.hasUse = th => { const d = th.def;
 Field.drawPrompt = function (c, cx, cy) {
   if (G.opts.prompts === false || G.busy || G.modals.length || G.cine || Field.hideP || Field.p.moving) return;
   const th = Field.target(); if (!th || !Field.hasUse(th)) return;
-  const k = G.keyName((G.bindings().a || [])[0] || 'z'), T = 16;
+  const k = G.btn('a') || 'Z', T = 16;
   const x = Math.round((th.x + th.ox * th.mt) * T - cx) + 11, y = Math.round((th.y + th.oy * th.mt) * T - cy) - 9 + (Math.floor(G.time / 400) % 2);
   c.font = 'bold 7px ui-monospace, Menlo, monospace'; const w = Math.max(7, Math.ceil(c.measureText(k).width) + 4);
   c.fillStyle = '#120c18'; c.fillRect(x - 1, y - 1, w + 2, 10);

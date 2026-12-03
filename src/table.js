@@ -200,7 +200,8 @@
     corr: 'Roll for initiative. Corr has been waiting all campaign.', corr_shaken: 'Again, then. Roll.', corrveyra: 'Roll for initiative. This is the one I was saving.',
     king: 'Roll for initiative. All of it comes down to this.' };
   // he speaks in the dialogue box with his portrait, as everywhere else in the game; the camera holds wide while he does
-  T.speak = async (text, mood) => { if (G.fast || !(G.opts.table !== false && G.opts.bview !== 'flat')) return; T.speaking = true; try { await UI.say('The Dungeon Master', text, mood || 'happy'); } finally { T.speaking = false; } };
+  T.speak = async (text) => { if (G.fast || !(G.opts.table !== false && G.opts.bview !== 'flat')) return; T.speaking = true; try { await UI.say('The Dungeon Master', text); }   // (UI.say's third argument keeps the box open: not wanted here)
+  finally { T.speaking = false; } };
   T.opener = async () => { const l = OPENERS[B.gid]; if (l && T.players()) { T.reactTo('cruel'); await T.speak(l); } };
   // and when it ends
   T.won = async () => { if (!T.dmOn()) return; T.reactTo('sour'); if (T.players()) await T.speak(['Well played.', 'Hm. Fine. Well played.', 'I had more for that one.'][Math.floor(Math.random() * 3)], 'usual'); };

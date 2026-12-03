@@ -276,12 +276,12 @@
     }
   }
   B.RES = 4;                                                  // the battle canvas is drawn at RES times the game's 320x240
-  // Match the battle canvas to the screen pixels it fills (2x to 6x), so the board and figures are painted at the size
+  // Match the battle canvas to the screen pixels it fills (2x to 4x), so the board and figures are painted at the size
   // they are seen and never stretched or squeezed into blocky, jagged edges. Called when a fight starts and on resize.
   B.fitRes = function () {
     const cv = G.cv; if (!cv) return;
     const r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
-    const res = r.width > 0 ? Math.max(2, Math.min(6, Math.round(r.width * dpr / 320 * 4) / 4)) : 4;
+    const res = r.width > 0 ? Math.max(2, Math.min(4, Math.round(r.width * dpr / 320 * 4) / 4)) : 4;   // (at most 4x: past that the cost climbs steeply on phones for little gain)
     if (res !== B.RES || cv.width !== Math.round(320 * res)) { B.RES = res; B.boardCache = null; cv.width = Math.round(320 * res); cv.height = Math.round(240 * res); }
     cv.classList.add('smooth');
   };
@@ -951,12 +951,14 @@
   function drawLight(c, dt) {
     const amb = B.ambient(), t = G.time / 1000, torches = B.torches();
     if (!amb) return;
-    const Wd = Math.round(320 * B.RES), Hd = Math.round(240 * B.RES);
-    if (!lightCv || lightCv.width !== Wd) { lightCv = document.createElement('canvas'); lightCv.width = Wd; lightCv.height = Hd; }
+    // The light layer is all soft gradients, so it is drawn small (one pixel per game pixel, about 1/9 to 1/36 of the
+    // screen's pixels) and stretched over the board with smoothing: it looks the same and costs a fraction as much.
+    const LS = 1, Wd = 320 * LS, Hd = 240 * LS;
+    if (!lightCv) { lightCv = document.createElement('canvas'); lightCv.width = Wd; lightCv.height = Hd; }
     const l = lightCv.getContext('2d'), glows = [];
     l.setTransform(1, 0, 0, 1, 0, 0); l.globalCompositeOperation = 'source-over'; l.clearRect(0, 0, Wd, Hd);
     l.fillStyle = 'rgba(' + amb[0] + ',' + amb[1] + ',' + amb[2] + ',' + amb[3] + ')'; l.fillRect(0, 0, Wd, Hd);
-    l.setTransform(B.RES, 0, 0, B.RES, 0, 0); l.globalCompositeOperation = 'destination-out';
+    l.setTransform(LS, 0, 0, LS, 0, 0); l.globalCompositeOperation = 'destination-out';
     const hole = (x, y, r, s) => { if (r <= 0 || s <= 0) return; const g = l.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, 'rgba(0,0,0,' + s + ')'); g.addColorStop(0.5, 'rgba(0,0,0,' + (s * 0.6) + ')'); g.addColorStop(1, 'rgba(0,0,0,0)'); l.fillStyle = g; l.beginPath(); l.arc(x, y, r, 0, 7); l.fill(); };
     for (const o of B.c) {
       if (o.gone || o.px == null) continue;
@@ -983,7 +985,7 @@
       hole(p.x, p.y, r, 0.95 * (1 - a * 0.7));
       glows.push([p.x, p.y, r * 0.75, rgbOf(v.color), 0.3 * (1 - a)]);
     }
-    c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(lightCv, 0, 0); c.restore();
+    c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'low'; c.drawImage(lightCv, 0, 0, Math.round(320 * B.RES), Math.round(240 * B.RES)); c.restore();
     c.save(); c.globalCompositeOperation = 'lighter';
     for (const [x, y, r, col, s] of glows) { const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, 'rgba(' + col + ',' + s + ')'); g.addColorStop(1, 'rgba(' + col + ',0)'); c.fillStyle = g; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); }
     c.restore();
@@ -1077,19 +1079,26 @@
   }
   B.faceURL = face;
   // While the player is idle, paint ahead the faces dialogue will ask for: the four heroes, usual and in each mood.
+  // Each one is a heavy paint (tens of milliseconds, several times that on a phone), so one is done only once the
+  // party has stood still for a second outside battles and scenes, where a short pause is not felt; never mid-walk.
   B.warmFaces = function () {
     if (B._warming || !(B.figHeroic && B.figHeroic()) || !(G.S && G.S.party)) return; B._warming = true;
     const todo = [];
     for (const m of G.S.party) todo.push([m.id, 'piece']);                                   // their battle figures first
     for (const m of G.S.party) for (const md of [null, 'happy', 'sad', 'worried', 'angry']) todo.push([m.id, md]);
-    const idle = window.requestIdleCallback || (f => setTimeout(() => f({ timeRemaining: () => 8 }), 400));
-    const step = dl => {
-      if (G.scene === 'battle' || G.busy) { idle(step, { timeout: 4000 }); return; }   // not while a battle or a scene is running
-      const job = todo.shift(); if (!job) { B._warming = false; return; }
-      try { if (job[1] === 'piece') B.piece(job[0], 0); else face(job[0], 0, job[1]); } catch (e) { }
-      idle(step, { timeout: 4000 });
+    const idle = window.requestIdleCallback || (f => setTimeout(() => f({ timeRemaining: () => 8 }), 0));
+    let still = 0;
+    const poll = () => {
+      const moving = G.scene === 'field' && Field.p && (Field.p.moving || G.held && Object.values(G.held).some(Boolean));
+      if (G.scene === 'battle' || G.busy || G.cine || moving) still = 0; else still += 250;
+      if (still < 1000) { setTimeout(poll, 250); return; }
+      idle(() => {
+        const job = todo.shift(); if (!job) { B._warming = false; return; }
+        try { if (job[1] === 'piece') B.piece(job[0], 0); else face(job[0], 0, job[1]); } catch (e) { /* a face that cannot be painted yet is painted when first asked for */ }
+        setTimeout(poll, 250);
+      }, { timeout: 600 });
     };
-    idle(step, { timeout: 4000 });
+    setTimeout(poll, 250);
   };
   B.paintHi = (n, sd, ks) => paintHi(n, sd, ks);
   // a person or beast painted again at ks times the layout, for a sharp portrait (heroic style only)

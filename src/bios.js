@@ -26,7 +26,7 @@
     for (;;) {
       const p = await UI.menu({ title: 'Biographies (' + list.length + ')', cls: 'journal', style: Menu.NAV + 'width:110rem;max-height:188rem;', start, items,
         onMove: it => { const e = list.find(x => x.id === it.value); if (!e) return; const ps = Menu.bioParas(e);
-          Menu.pane(head(e) + '<div class="biotext">' + UI.esc(ps[0] || '') + '</div><div class="dim">' + (ps.length > 1 ? 'Press ' + UI.esc(G.keyName((G.bindings().a || [])[0])) + ' or tap to read on.' : '') + '</div>', 'journal'); Menu.desc(''); } });
+          Menu.pane(head(e) + '<div class="biotext">' + UI.esc(ps[0] || '') + '</div><div class="dim">' + (ps.length > 1 ? 'Press ' + UI.esc(G.btn('a')) + ' or tap to read on.' : '') + '</div>', 'journal'); Menu.desc(''); } });
       if (p == null) return;
       start = items.findIndex(it => it.value === p);
       const e = list.find(x => x.id === p), ps = Menu.bioParas(e);

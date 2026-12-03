@@ -116,7 +116,7 @@
   // A page that scrolls: ↑/↓ a line, ←/→ a screen, OK or Back to close. The wheel and a swipe work too.
   Menu.read = function (title, html) {
     return new Promise(resolve => {
-      const el = UI.el('div', 'win hb', '<div class="hb-title">' + esc(title) + '<span class="dim"> · ↑↓ scroll · ' + esc(G.keyName((G.bindings().b || [])[0])) + ' close</span></div><div class="hb-body">' + html + '</div>');
+      const el = UI.el('div', 'win hb', '<div class="hb-title">' + esc(title) + '<span class="dim"> · ↑↓ scroll · ' + esc(G.btn('b')) + ' close</span></div><div class="hb-body">' + html + '</div>');
       const shade = UI.el('div', 'shade'); UI.root.appendChild(shade); UI.root.appendChild(el);
       const body = el.querySelector('.hb-body'), step = () => body.clientHeight;
       const m = { press(b) {

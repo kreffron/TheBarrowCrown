@@ -296,7 +296,11 @@ G.loadOpts = () => {
   G.opts.keysV = 3;
 };
 // '{a}', '{b}', '{menu}' and so on in a message become the key bound to that action ('Press {a}' -> 'Press E').
-G.keyText = s => String(s).replace(/\{([a-z_]+)\}/g, (m, id) => { const k = (G.bindings()[id] || [])[0]; return k ? G.keyName(k) : m; });
+// The name of the button for an action, as the player sees it: on a touch screen the on-screen A and B buttons stand
+// for confirm and back, so those read 'A' and 'B'; otherwise (and for every other action) the first key bound to it.
+G.isTouch = () => !!(document.body && document.body.classList.contains('touch'));
+G.btn = id => { if ((id === 'a' || id === 'b') && G.isTouch()) return id.toUpperCase(); const k = (G.bindings()[id] || [])[0]; return k ? G.keyName(k) : ''; };
+G.keyText = s => String(s).replace(/\{([a-z_]+)\}/g, (m, id) => G.btn(id) || m);
 G.saveOpts = () => { try { localStorage.setItem('barrowcrown.opts', JSON.stringify(G.opts)); } catch (e) { /* ignore */ } };
 
 /* ---------- input ---------- */
