@@ -443,7 +443,7 @@ B.hurt = async function (t, dmg, o) {
   if (dmg > 0) {
     const calm = B.calm();                                       // a device set to reduce motion gets a gentle nudge and no freeze
     B.shakeT = G.time; B.shakeAmp = Math.min(4.5, 1 + frac * 9 + (o.crit ? 1.5 : 0)) * (calm ? 0.3 : 1);
-    B.stopT = G.time; B.stopDur = calm ? 0 : o.crit ? 120 : frac >= 0.25 ? 80 : 45;
+    B.stopT = G.time; B.stopDur = calm ? 0 : o.crit || t.hp <= 0 ? 120 : frac >= 0.25 ? 80 : 45;   // a crit or a finishing blow: the full beat
   }
   if (t.px != null && B.spark) { const cc = B.center(t); B.spark(cc.x, cc.y, o.crit ? '#ffe07a' : t.tags && t.tags.indexOf('undead') >= 0 ? '#c8d8ff' : '#ffb08a', o.crit ? 16 : 9, o.crit ? 70 : 45, 420, 60); if (o.crit) B.flashT = G.time; }
   G.audio.sfx(o.crit ? 'crit' : 'hit');

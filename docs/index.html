@@ -2067,6 +2067,8 @@ Field.openChest = async function (th) {
     await UI.say('Dask', G.pick(['And... there.', 'Hardly a lock at all.']));
   }
   G.setFlag('o.' + k); G.audio.sfx('chest');
+  Field.chestFx = { key: k, t0: G.time };                 // the lid opens and a little gold light spills out (fieldfx.js)
+  if (!G.fast) await G.sleep(560);
   const got = [];
   if (d.gold) { G.S.gold += d.gold; got.push(d.gold + ' gold'); }
   for (const id in (d.items || {})) { G.give(id, d.items[id]); got.push(G.D.items[id].name + (d.items[id] > 1 ? ' ×' + d.items[id] : '')); }
@@ -3952,7 +3954,7 @@ B.hurt = async function (t, dmg, o) {
   if (dmg > 0) {
     const calm = B.calm();                                       // a device set to reduce motion gets a gentle nudge and no freeze
     B.shakeT = G.time; B.shakeAmp = Math.min(4.5, 1 + frac * 9 + (o.crit ? 1.5 : 0)) * (calm ? 0.3 : 1);
-    B.stopT = G.time; B.stopDur = calm ? 0 : o.crit ? 120 : frac >= 0.25 ? 80 : 45;
+    B.stopT = G.time; B.stopDur = calm ? 0 : o.crit || t.hp <= 0 ? 120 : frac >= 0.25 ? 80 : 45;   // a crit or a finishing blow: the full beat
   }
   if (t.px != null && B.spark) { const cc = B.center(t); B.spark(cc.x, cc.y, o.crit ? '#ffe07a' : t.tags && t.tags.indexOf('undead') >= 0 ? '#c8d8ff' : '#ffb08a', o.crit ? 16 : 9, o.crit ? 70 : 45, 420, 60); if (o.crit) B.flashT = G.time; }
   G.audio.sfx(o.crit ? 'crit' : 'hit');
@@ -6312,6 +6314,38 @@ B.drawVfx = function (c) {
     c.restore();
   };
 
+  /* ---------- a chest opening ----------
+     Field.openChest sets Field.chestFx = { key, t0 }. For the first moment the chest stays shut while light seeps from
+     under the lid; then it stands open and a puff of warm light rises out of it, with a few motes, and fades. */
+  Field.CHEST_SHUT_MS = 170; Field.CHEST_FX_MS = 760;
+  const tg0 = Field.thingGfx;
+  Field.thingGfx = function (th) {
+    const fx = Field.chestFx, g = tg0.apply(this, arguments);
+    return fx && th.key === fx.key && g === 'chestOpen' && G.time - fx.t0 < Field.CHEST_SHUT_MS ? 'chest' : g;
+  };
+  const atc = Field.afterThings;
+  Field.afterThings = function (c, cx, cy) {
+    if (atc) atc.apply(this, arguments);
+    const fx = Field.chestFx, m = Field.map; if (!fx || !m) return;
+    const e = G.time - fx.t0; if (e > Field.CHEST_FX_MS || e < 0) { Field.chestFx = null; return; }
+    const th = m.things.find(t => t.key === fx.key); if (!th) return;
+    const x = th.x * T - cx + 8, y = th.y * T - cy + 8;
+    c.save(); c.globalCompositeOperation = 'lighter';
+    if (e < Field.CHEST_SHUT_MS) {                       // light at the seam under the lid
+      const k = e / Field.CHEST_SHUT_MS; c.globalAlpha = 0.25 + k * 0.6; c.fillStyle = '#ffd86a'; c.fillRect(x - 5, y - 1, 10, 1);
+      c.globalAlpha = k * 0.35; c.fillRect(x - 6, y - 2, 12, 3);
+    } else {                                             // the puff: a warm glow lifting off the open chest, and motes
+      const k = (e - Field.CHEST_SHUT_MS) / (Field.CHEST_FX_MS - Field.CHEST_SHUT_MS), a = Math.sin(Math.min(1, k * 1.6) * Math.PI / 2) * (1 - k);
+      const gy = y - 2 - k * 7, gr = c.createRadialGradient(x, gy, 0, x, gy, 9 + k * 5);
+      gr.addColorStop(0, 'rgba(255,230,150,' + (0.85 * a).toFixed(3) + ')'); gr.addColorStop(1, 'rgba(255,200,90,0)');
+      c.fillStyle = gr; c.fillRect(x - 16, gy - 16, 32, 32);
+      c.fillStyle = '#fff2b0';
+      for (let i = 0; i < 6; i++) { const ph = (i * 0.37) % 1, mx = x + Math.sin(i * 2.1 + k * 3) * (2 + i), my = y - 1 - k * (10 + i * 2.5) - ph * 3;
+        c.globalAlpha = Math.max(0, (1 - k) * (0.6 + 0.4 * Math.sin(i + k * 9))); c.fillRect(Math.round(mx), Math.round(my), 1, 1); }
+    }
+    c.restore();
+  };
+
   /* ---------- glints and clues ---------- */
   // A sparkle now and then on what is still to be taken: unopened chests, pickups, and notes Dask has found but no
   // one has read. Each has its own beat, so they do not all flash together.
@@ -6323,10 +6357,12 @@ B.drawVfx = function (c) {
   Field.drawGlint = function (c, th, sx, sy) {
     if (G.opts.glints === false) return;
     const per = 2600, ph = (G.time + hash(th.key) % per) % per; if (ph > 520) return;
-    const k = Math.sin(ph / 520 * Math.PI), x = Math.round(sx) + 12, y = Math.round(sy) + 2, r = 1 + k * 3;
-    c.save(); c.globalAlpha = k; c.fillStyle = '#fffbe6';
-    c.fillRect(x - r, y, r * 2 + 1, 1); c.fillRect(x, y - r, 1, r * 2 + 1);
-    c.fillStyle = 'rgba(255,240,170,.6)'; c.fillRect(x - 1, y - 1, 3, 3);
+    // a small four-pointed star that swells and fades, with a white heart
+    const k = Math.sin(ph / 520 * Math.PI), x = Math.round(sx) + 12, y = Math.round(sy) + 2, r = 1 + k * 3.4, w = r * 0.28;
+    c.save(); c.globalAlpha = 0.3 + k * 0.65; c.fillStyle = '#fff6c8';
+    c.beginPath(); c.moveTo(x, y - r); c.lineTo(x + w, y - w); c.lineTo(x + r, y); c.lineTo(x + w, y + w);
+    c.lineTo(x, y + r); c.lineTo(x - w, y + w); c.lineTo(x - r, y); c.lineTo(x - w, y - w); c.closePath(); c.fill();
+    c.fillStyle = '#ffffff'; c.fillRect(x - 0.5, y - 0.5, 1, 1);
     c.restore();
   };
   // Clues to what is hidden, faint, and fading in as the party comes within a few steps. Anyone sees them; Dask
@@ -6407,7 +6443,9 @@ B.drawVfx = function (c) {
     return dth0.apply(this, arguments);
   };
   // chimneys, with smoke drifting up and off with the wind
+  const atPrev = Field.afterThings;                // keep anything drawn here by earlier files (fieldfx.js: an opening chest)
   Field.afterThings = function (c, cx, cy) {
+    if (atPrev) atPrev.apply(this, arguments);
     if (!outdoors()) return; const t = G.time;
     for (const [i, g] of regions().list.entries()) { if (g.chim == null) continue; const x = g.chim * 16 - cx, y = g.y0 * 16 - cy;
       if (x < -30 || x > G.W + 30 || y < -50 || y > G.H + 20) continue;
@@ -14999,7 +15037,8 @@ Field.fishState = F;   // (for the tests)
    while quest Q is at stage S), handed in to whoever says the lines in that script. From that:
    - the Journal shows a live count under the quest ("Palecaps: 2 of 3") and, once the set is whole, who takes it and where;
    - picking one up says the count ("Got Palecap (2 of 3)"); finishing a set, however it was finished (a pickup, a chest,
-     battle spoils), gets a chime and a longer message naming where to take it, shown once the field is quiet;
+     battle spoils), gets a chime and a longer message naming where to take it, shown once the field is quiet
+     (things to pick up already glint: Field.drawGlint in fieldfx.js);
    - G.errands.marks(mapId) lists the people with a quest mark over their head on a map (the same "!" the field draws),
      for the area map, which also marks doors with such a person behind them. */
 (function () {
@@ -15081,25 +15120,6 @@ Field.fishState = F;   // (for the tests)
     const got = 'Got ' + it.name + (n > 1 ? ' ×' + n : '');
     if (e && before < e.need && G.has(d.item) >= e.need) { G.audio.sfx('quest'); UI.toast(got + '. ' + E.doneText(e), 6000); }
     else { G.audio.sfx('item'); UI.toast(got + (e && G.has(d.item) < e.need ? ' (' + G.has(d.item) + ' of ' + e.need + ')' : '')); }
-  };
-
-  // a soft glint on things lying about to be picked up: every couple of seconds, each on its own beat, a small
-  // four-pointed star swells and fades over it
-  const at0 = Field.afterThings;
-  Field.afterThings = function (c, cx, cy) {
-    if (at0) at0.apply(this, arguments);
-    const m = Field.map; if (!m || G.opts.sparkle === false) return;
-    const t = G.time || performance.now();
-    for (const th of m.things) {
-      if (th.def.type !== 'pickup' || !Field.visible(th)) continue;
-      const seed = (th.x * 7919 + th.y * 104729) % 1000, ph = ((t + seed * 2.3) % 2600) / 2600;
-      if (ph > 0.28) continue;
-      const k = Math.sin(ph / 0.28 * Math.PI), x = Math.round(th.x * 16 - cx) + 4 + (seed % 9), y = Math.round(th.y * 16 - cy) + 2 + (seed % 5), r = 1 + k * 3.2;
-      c.save(); c.globalAlpha = 0.35 + k * 0.6; c.fillStyle = '#fff6c8';
-      c.beginPath(); c.moveTo(x, y - r); c.lineTo(x + r * 0.28, y - r * 0.28); c.lineTo(x + r, y); c.lineTo(x + r * 0.28, y + r * 0.28);
-      c.lineTo(x, y + r); c.lineTo(x - r * 0.28, y + r * 0.28); c.lineTo(x - r, y); c.lineTo(x - r * 0.28, y - r * 0.28); c.closePath(); c.fill();
-      c.fillStyle = '#ffffff'; c.fillRect(x - 0.5, y - 0.5, 1, 1); c.restore();
-    }
   };
 
   // who on a map has a quest mark over their head (people only; signs keep theirs to the field)

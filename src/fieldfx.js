@@ -118,6 +118,38 @@
     c.restore();
   };
 
+  /* ---------- a chest opening ----------
+     Field.openChest sets Field.chestFx = { key, t0 }. For the first moment the chest stays shut while light seeps from
+     under the lid; then it stands open and a puff of warm light rises out of it, with a few motes, and fades. */
+  Field.CHEST_SHUT_MS = 170; Field.CHEST_FX_MS = 760;
+  const tg0 = Field.thingGfx;
+  Field.thingGfx = function (th) {
+    const fx = Field.chestFx, g = tg0.apply(this, arguments);
+    return fx && th.key === fx.key && g === 'chestOpen' && G.time - fx.t0 < Field.CHEST_SHUT_MS ? 'chest' : g;
+  };
+  const atc = Field.afterThings;
+  Field.afterThings = function (c, cx, cy) {
+    if (atc) atc.apply(this, arguments);
+    const fx = Field.chestFx, m = Field.map; if (!fx || !m) return;
+    const e = G.time - fx.t0; if (e > Field.CHEST_FX_MS || e < 0) { Field.chestFx = null; return; }
+    const th = m.things.find(t => t.key === fx.key); if (!th) return;
+    const x = th.x * T - cx + 8, y = th.y * T - cy + 8;
+    c.save(); c.globalCompositeOperation = 'lighter';
+    if (e < Field.CHEST_SHUT_MS) {                       // light at the seam under the lid
+      const k = e / Field.CHEST_SHUT_MS; c.globalAlpha = 0.25 + k * 0.6; c.fillStyle = '#ffd86a'; c.fillRect(x - 5, y - 1, 10, 1);
+      c.globalAlpha = k * 0.35; c.fillRect(x - 6, y - 2, 12, 3);
+    } else {                                             // the puff: a warm glow lifting off the open chest, and motes
+      const k = (e - Field.CHEST_SHUT_MS) / (Field.CHEST_FX_MS - Field.CHEST_SHUT_MS), a = Math.sin(Math.min(1, k * 1.6) * Math.PI / 2) * (1 - k);
+      const gy = y - 2 - k * 7, gr = c.createRadialGradient(x, gy, 0, x, gy, 9 + k * 5);
+      gr.addColorStop(0, 'rgba(255,230,150,' + (0.85 * a).toFixed(3) + ')'); gr.addColorStop(1, 'rgba(255,200,90,0)');
+      c.fillStyle = gr; c.fillRect(x - 16, gy - 16, 32, 32);
+      c.fillStyle = '#fff2b0';
+      for (let i = 0; i < 6; i++) { const ph = (i * 0.37) % 1, mx = x + Math.sin(i * 2.1 + k * 3) * (2 + i), my = y - 1 - k * (10 + i * 2.5) - ph * 3;
+        c.globalAlpha = Math.max(0, (1 - k) * (0.6 + 0.4 * Math.sin(i + k * 9))); c.fillRect(Math.round(mx), Math.round(my), 1, 1); }
+    }
+    c.restore();
+  };
+
   /* ---------- glints and clues ---------- */
   // A sparkle now and then on what is still to be taken: unopened chests, pickups, and notes Dask has found but no
   // one has read. Each has its own beat, so they do not all flash together.
@@ -129,10 +161,12 @@
   Field.drawGlint = function (c, th, sx, sy) {
     if (G.opts.glints === false) return;
     const per = 2600, ph = (G.time + hash(th.key) % per) % per; if (ph > 520) return;
-    const k = Math.sin(ph / 520 * Math.PI), x = Math.round(sx) + 12, y = Math.round(sy) + 2, r = 1 + k * 3;
-    c.save(); c.globalAlpha = k; c.fillStyle = '#fffbe6';
-    c.fillRect(x - r, y, r * 2 + 1, 1); c.fillRect(x, y - r, 1, r * 2 + 1);
-    c.fillStyle = 'rgba(255,240,170,.6)'; c.fillRect(x - 1, y - 1, 3, 3);
+    // a small four-pointed star that swells and fades, with a white heart
+    const k = Math.sin(ph / 520 * Math.PI), x = Math.round(sx) + 12, y = Math.round(sy) + 2, r = 1 + k * 3.4, w = r * 0.28;
+    c.save(); c.globalAlpha = 0.3 + k * 0.65; c.fillStyle = '#fff6c8';
+    c.beginPath(); c.moveTo(x, y - r); c.lineTo(x + w, y - w); c.lineTo(x + r, y); c.lineTo(x + w, y + w);
+    c.lineTo(x, y + r); c.lineTo(x - w, y + w); c.lineTo(x - r, y); c.lineTo(x - w, y - w); c.closePath(); c.fill();
+    c.fillStyle = '#ffffff'; c.fillRect(x - 0.5, y - 0.5, 1, 1);
     c.restore();
   };
   // Clues to what is hidden, faint, and fading in as the party comes within a few steps. Anyone sees them; Dask

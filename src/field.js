@@ -209,6 +209,8 @@ Field.openChest = async function (th) {
     await UI.say('Dask', G.pick(['And... there.', 'Hardly a lock at all.']));
   }
   G.setFlag('o.' + k); G.audio.sfx('chest');
+  Field.chestFx = { key: k, t0: G.time };                 // the lid opens and a little gold light spills out (fieldfx.js)
+  if (!G.fast) await G.sleep(560);
   const got = [];
   if (d.gold) { G.S.gold += d.gold; got.push(d.gold + ' gold'); }
   for (const id in (d.items || {})) { G.give(id, d.items[id]); got.push(G.D.items[id].name + (d.items[id] > 1 ? ' ×' + d.items[id] : '')); }

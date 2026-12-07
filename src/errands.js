@@ -3,7 +3,8 @@
    while quest Q is at stage S), handed in to whoever says the lines in that script. From that:
    - the Journal shows a live count under the quest ("Palecaps: 2 of 3") and, once the set is whole, who takes it and where;
    - picking one up says the count ("Got Palecap (2 of 3)"); finishing a set, however it was finished (a pickup, a chest,
-     battle spoils), gets a chime and a longer message naming where to take it, shown once the field is quiet;
+     battle spoils), gets a chime and a longer message naming where to take it, shown once the field is quiet
+     (things to pick up already glint: Field.drawGlint in fieldfx.js);
    - G.errands.marks(mapId) lists the people with a quest mark over their head on a map (the same "!" the field draws),
      for the area map, which also marks doors with such a person behind them. */
 (function () {
@@ -85,25 +86,6 @@
     const got = 'Got ' + it.name + (n > 1 ? ' ×' + n : '');
     if (e && before < e.need && G.has(d.item) >= e.need) { G.audio.sfx('quest'); UI.toast(got + '. ' + E.doneText(e), 6000); }
     else { G.audio.sfx('item'); UI.toast(got + (e && G.has(d.item) < e.need ? ' (' + G.has(d.item) + ' of ' + e.need + ')' : '')); }
-  };
-
-  // a soft glint on things lying about to be picked up: every couple of seconds, each on its own beat, a small
-  // four-pointed star swells and fades over it
-  const at0 = Field.afterThings;
-  Field.afterThings = function (c, cx, cy) {
-    if (at0) at0.apply(this, arguments);
-    const m = Field.map; if (!m || G.opts.sparkle === false) return;
-    const t = G.time || performance.now();
-    for (const th of m.things) {
-      if (th.def.type !== 'pickup' || !Field.visible(th)) continue;
-      const seed = (th.x * 7919 + th.y * 104729) % 1000, ph = ((t + seed * 2.3) % 2600) / 2600;
-      if (ph > 0.28) continue;
-      const k = Math.sin(ph / 0.28 * Math.PI), x = Math.round(th.x * 16 - cx) + 4 + (seed % 9), y = Math.round(th.y * 16 - cy) + 2 + (seed % 5), r = 1 + k * 3.2;
-      c.save(); c.globalAlpha = 0.35 + k * 0.6; c.fillStyle = '#fff6c8';
-      c.beginPath(); c.moveTo(x, y - r); c.lineTo(x + r * 0.28, y - r * 0.28); c.lineTo(x + r, y); c.lineTo(x + r * 0.28, y + r * 0.28);
-      c.lineTo(x, y + r); c.lineTo(x - r * 0.28, y + r * 0.28); c.lineTo(x - r, y); c.lineTo(x - r * 0.28, y - r * 0.28); c.closePath(); c.fill();
-      c.fillStyle = '#ffffff'; c.fillRect(x - 0.5, y - 0.5, 1, 1); c.restore();
-    }
   };
 
   // who on a map has a quest mark over their head (people only; signs keep theirs to the field)

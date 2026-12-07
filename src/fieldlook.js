@@ -48,7 +48,9 @@
     return dth0.apply(this, arguments);
   };
   // chimneys, with smoke drifting up and off with the wind
+  const atPrev = Field.afterThings;                // keep anything drawn here by earlier files (fieldfx.js: an opening chest)
   Field.afterThings = function (c, cx, cy) {
+    if (atPrev) atPrev.apply(this, arguments);
     if (!outdoors()) return; const t = G.time;
     for (const [i, g] of regions().list.entries()) { if (g.chim == null) continue; const x = g.chim * 16 - cx, y = g.y0 * 16 - cy;
       if (x < -30 || x > G.W + 30 || y < -50 || y > G.H + 20) continue;
