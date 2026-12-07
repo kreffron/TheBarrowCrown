@@ -440,6 +440,8 @@ Menu.questPage = function (id) {
     else if (done) h += '<div style="margin-top:3rem"><span class="gold">★</span> ' + t + '</div>';
     else h += '<div style="margin-top:3rem"><span class="gold">Now:</span> ' + t + '</div>';
   });
+  const er = !done && G.errands && G.errands.forQuest(id);              // a "bring N of these" step: the count so far
+  if (er) h += G.errands.countLine(er);
   return h;
 };
 Menu.journal = async function () {

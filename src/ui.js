@@ -176,13 +176,13 @@ UI.nextBark = function () {
   setTimeout(() => el.classList.add('out'), ms); setTimeout(() => el.remove(), ms + 450);
   UI.barkT = setTimeout(UI.nextBark, ms + 350);
 };
-UI.toast = function (text) {
+UI.toast = function (text, ms) {             // ms: how long it stays (default 2.3s)
   if (G.fast) return;
-  text = G.keyFix(text);
-  const t = UI.el('div', 'toast', UI.esc(text));
+  text = G.keyFix(text); ms = ms || 2300;
+  const t = UI.el('div', 'toast' + (ms > 2300 ? ' long' : ''), UI.esc(text));
   UI.toasts.appendChild(t);
-  setTimeout(() => t.classList.add('out'), 2300);
-  setTimeout(() => t.remove(), 2800);
+  setTimeout(() => t.classList.add('out'), ms);
+  setTimeout(() => t.remove(), ms + 500);
 };
 UI.fade = async function (out, ms) {
   ms = ms == null ? 260 : ms;

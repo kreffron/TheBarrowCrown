@@ -47,6 +47,9 @@ html, body { margin: 0; height: 100%; background: #07060b; color: #f4f1e6; overf
 .toasts { position: absolute; top: 5rem; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 2rem; pointer-events: none; z-index: 30; }
 .toast { background: rgba(16, 20, 46, .93); border: 1rem solid #f4f1e6; border-radius: 3rem; padding: 1rem 8rem; transition: opacity .45s; }
 .toast.out { opacity: 0; }
+.toast.long { border-color: #e8c14a; max-width: 230rem; }
+.qcount { margin-top: 4rem; padding: 3rem 5rem; border-left: 2rem solid #e8c14a; background: rgba(232,193,74,.08); line-height: 1.35; }
+body.nb .qcount { border-left-color: #8a3a1a; background: rgba(138,58,26,.06); }
 .bark { position: absolute; left: 50%; bottom: 14rem; transform: translateX(-50%); max-width: 300rem; z-index: 30; pointer-events: none;
   background: rgba(16, 14, 24, .88); border: 1rem solid #8a7a6a; border-radius: 4rem; padding: 3rem 8rem; font-size: 8.5rem; line-height: 1.35; transition: opacity .45s; }
 .bark.out { opacity: 0; }
@@ -1786,13 +1789,13 @@ UI.nextBark = function () {
   setTimeout(() => el.classList.add('out'), ms); setTimeout(() => el.remove(), ms + 450);
   UI.barkT = setTimeout(UI.nextBark, ms + 350);
 };
-UI.toast = function (text) {
+UI.toast = function (text, ms) {             // ms: how long it stays (default 2.3s)
   if (G.fast) return;
-  text = G.keyFix(text);
-  const t = UI.el('div', 'toast', UI.esc(text));
+  text = G.keyFix(text); ms = ms || 2300;
+  const t = UI.el('div', 'toast' + (ms > 2300 ? ' long' : ''), UI.esc(text));
   UI.toasts.appendChild(t);
-  setTimeout(() => t.classList.add('out'), 2300);
-  setTimeout(() => t.remove(), 2800);
+  setTimeout(() => t.classList.add('out'), ms);
+  setTimeout(() => t.remove(), ms + 500);
 };
 UI.fade = async function (out, ms) {
   ms = ms == null ? 260 : ms;
@@ -2070,7 +2073,7 @@ Field.openChest = async function (th) {
   await UI.say(null, 'Found ' + got.join(', ') + '.');
   if (d.script) await G.run(d.script, { thing: th });
 };
-Field.pickup = function (th) {
+Field.pickup = function (th) {                 // replaced in errands.js, which adds the count toward a quest
   const d = th.def; G.setFlag('x.' + th.key); G.give(d.item, d.n || 1); G.audio.sfx('item');
   UI.toast('Got ' + G.D.items[d.item].name + ((d.n || 1) > 1 ? ' ×' + d.n : ''));
 };
@@ -13602,6 +13605,8 @@ Menu.questPage = function (id) {
     else if (done) h += '<div style="margin-top:3rem"><span class="gold">★</span> ' + t + '</div>';
     else h += '<div style="margin-top:3rem"><span class="gold">Now:</span> ' + t + '</div>';
   });
+  const er = !done && G.errands && G.errands.forQuest(id);              // a "bring N of these" step: the count so far
+  if (er) h += G.errands.countLine(er);
   return h;
 };
 Menu.journal = async function () {
@@ -14309,6 +14314,17 @@ Menu.shop = async function (shopId) {
       else { c.fillStyle = '#2a2230'; c.beginPath(); c.moveTo(px, py - 4); c.lineTo(px + 3.5, py + 2.5); c.lineTo(px - 3.5, py + 2.5); c.closePath(); c.fill(); c.fillStyle = PAPER; c.fillRect(px - 1, py, 2, 2.5);
         lab(c, been ? nameOf(e.to) : '?', px, py - 9, '#2a2230', 9); }
     }
+    // someone with a quest mark over their head: the same mark here, and on the door of any room with one inside
+    if (G.errands) {
+      const badge = (px, py, kind) => { c.fillStyle = kind === 'main' ? '#e0a818' : '#2f78c8'; c.strokeStyle = '#2a1a10'; c.lineWidth = 1; c.beginPath(); c.arc(px, py, 5, 0, 7); c.fill(); c.stroke();
+        c.fillStyle = '#fffaf0'; c.fillRect(px - 0.9, py - 3.2, 1.8, 4); c.fillRect(px - 0.9, py + 1.6, 1.8, 1.6); };
+      for (const th of m.things) if (th.def.type === 'npc' && seen(th.x, th.y) && Field.visible(th)) { const k = Field.questMark(th); if (k) badge(ox + (th.x + 0.5) * cell + 6, oy + (th.y + 0.5) * cell - 7, k); }
+      const doors = new Set();
+      for (const th of m.things) if (th.def.type === 'warp' && th.def.to && th.def.to !== m.id && seen(th.x, th.y) && !doors.has(th.def.to)) {
+        const inside = G.errands.marks(th.def.to); if (!inside.length) continue; doors.add(th.def.to);
+        badge(ox + (th.x + 0.5) * cell + 9, oy + (th.y + 0.5) * cell + 3, inside.some(q => q.kind === 'main') ? 'main' : 'side');
+      }
+    }
     // the party: the heroes as tiny miniatures where they stand, on an inked ground shadow
     const p = Field.p, px = ox + (p.x + 0.5) * cell, py = oy + (p.y + 0.5) * cell;
     const ids = G.S.party.map(mm => (G.D.classes[mm.id] && G.D.classes[mm.id].sprite) || mm.id), n4 = ids.length;
@@ -14584,7 +14600,7 @@ Menu.shop = async function (shopId) {
       Menu.pane('<canvas class="mapcv" width="' + W + '" height="' + H + '"></canvas>');
       const cv = Menu.paneEl.querySelector('canvas'), draw = v === 0 ? Menu.drawArea : Menu.drawRegion; draw(cv);
       clearInterval(timer); if (v !== 0) timer = setInterval(() => { if (cv.isConnected) draw(cv); else clearInterval(timer); }, 120);
-      Menu.desc(v === 0 ? 'Red arrows: the ways out. + Maren prays here, ♪ Finch plays here (faded until you rest); a rod marks a fishing spot, a die a table for Bones.' : Menu.regionSummary());
+      Menu.desc(v === 0 ? 'Red arrows: the ways out. + Maren prays here, ♪ Finch plays here (faded until you rest); a rod marks a fishing spot, a die a table for Bones; a ! someone with something for you (or a door with them inside).' : Menu.regionSummary());
     };
     for (;;) {
       show(view);
@@ -14975,6 +14991,127 @@ async function bones(f) {
   else { G.S.gold -= stake; G.S.bonesLost = (G.S.bonesLost || 0) + stake; G.audio.sfx('lose'); await UI.say(opp, st.quit ? G.pick(['Leaving already? The pot is mine, then.', 'Suit yourself. I will keep the stake.']) : G.pick(['The bones like me tonight.', 'Better luck next time.', 'Ha!'])); UI.toast('Lost ' + stake + ' gold at Bones.'); if (G.S.bonesLost >= 60) G.deed('broke'); }
 }
 Field.fishState = F;   // (for the tests)
+})();
+
+/* ===== src/errands.js ===== */
+/* ---------- errands: quests that ask for a number of something ----------
+   Found from the game's own turn-in checks: any script branch guarded by item.X>=N under q.Q=S is an errand (bring N of X
+   while quest Q is at stage S), handed in to whoever says the lines in that script. From that:
+   - the Journal shows a live count under the quest ("Palecaps: 2 of 3") and, once the set is whole, who takes it and where;
+   - picking one up says the count ("Got Palecap (2 of 3)"); finishing a set, however it was finished (a pickup, a chest,
+     battle spoils), gets a chime and a longer message naming where to take it, shown once the field is quiet;
+   - G.errands.marks(mapId) lists the people with a quest mark over their head on a map (the same "!" the field draws),
+     for the area map, which also marks doors with such a person behind them. */
+(function () {
+  const E = G.errands = {};
+  const WORD = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
+  const PLURAL = { seedgrain: 'Seed-grain sacks' };
+  E.word = n => WORD[n] || String(n);
+  E.plural = id => PLURAL[id] || (G.D.items[id] || {}).plural || ((G.D.items[id] || {}).name || id).replace(/([^s])$/, '$1s');
+
+  // the speaker of a script: the first 'say' that is not one of the heroes or the Dungeon Master
+  const speaker = (script, d) => {
+    const party = new Set(Object.values(G.D.classes || {}).map(c => c.name).concat(['The Dungeon Master'])); let n = null;
+    const walk = x => { if (n || !Array.isArray(x)) return; if (x[0] === 'say' && typeof x[1] === 'string' && x[1] && !party.has(x[1])) { n = x[1]; return; } x.forEach(walk); };
+    walk(script); return n || (d.sprite ? d.sprite[0].toUpperCase() + d.sprite.slice(1) : 'someone');
+  };
+  let index = null;
+  E.index = function () {
+    if (index) return index; index = []; const seen = new Set();
+    for (const [mid, m] of Object.entries(G.D.maps || {})) for (const [ch, d] of Object.entries(m.things || {})) {
+      if (!d || !d.script) continue;
+      const runs = new Set();
+      const walk = (s, conds) => {
+        if (!Array.isArray(s)) return;
+        if (typeof s[0] === 'string') {
+          if (s[0] === 'if' && typeof s[1] === 'string') {
+            const all = conds.concat([s[1]]).join('&'), it = /(?:^|&)item\.(\w+)>=(\d+)/.exec(s[1]), q = /(?:^|&)q\.(\w+)=(\d+)(?:&|$)/.exec(all);
+            if (it && q && !seen.has(q[1] + ':' + q[2])) { seen.add(q[1] + ':' + q[2]); index.push({ q: q[1], stage: +q[2], item: it[1], need: +it[2], map: mid, ch, who: speaker(d.script, d) }); }
+            walk(s[2], conds.concat([s[1]])); walk(s[3], conds);
+          } else if (s[0] === 'topics' || s[0] === 'choice') (s[3] || []).forEach(o => { if (Array.isArray(o)) walk(o[1], o[2] ? conds.concat([o[2]]) : conds); });
+          else if (s[0] === 'run' && G.D.scripts && G.D.scripts[s[1]] && !runs.has(s[1])) { runs.add(s[1]); walk(G.D.scripts[s[1]], conds); }
+          return;
+        }
+        s.forEach(x => walk(x, conds));
+      };
+      walk(d.script, []);
+    }
+    return index;
+  };
+  // the errand a quest is on now, if any; and the one an item counts toward
+  E.forQuest = q => E.index().find(e => e.q === q && (G.flag('q.' + e.q) || 0) === e.stage) || null;
+  E.forItem = id => E.index().find(e => e.item === id && (G.flag('q.' + e.q) || 0) === e.stage) || null;
+  // "Odo's Sundries, in Brackenford": a room whose doors all lead to one place is in that place
+  E.place = function (mid) {
+    const M = G.D.maps[mid]; if (!M) return '';
+    const outs = new Set(Object.values(M.things || {}).filter(d => d && d.type === 'warp' && d.to && d.to !== mid).map(d => d.to));
+    const up = outs.size === 1 ? G.D.maps[[...outs][0]] : null;
+    return M.name + (up && up.name && up.name !== M.name ? ', in ' + up.name : '');
+  };
+  E.doneText = e => {
+    const pl = E.place(e.map), at = / in |'s /.test(pl) || (G.D.maps[e.map] || {}).indoor ? ' at ' : ' in ';
+    return 'That is all ' + E.word(e.need) + '. Take them to ' + e.who + at + pl + '.';
+  };
+  E.countLine = function (e) {
+    const have = Math.min(G.has(e.item), e.need);
+    return '<div class="qcount"><b>' + UI.esc(E.plural(e.item)) + ': ' + have + ' of ' + e.need + '</b>' +
+      (have >= e.need ? '<br>' + UI.esc(E.doneText(e)) : '') + '</div>';
+  };
+
+  // finishing a set, by any road: noticed in G.give, said once the field is quiet (after a battle, a chest, a scene)
+  const pending = [];
+  const give0 = G.give;
+  G.give = function (id, n = 1) {
+    const e = n > 0 ? E.forItem(id) : null, before = e ? G.has(id) : 0;
+    const r = give0.apply(this, arguments);
+    if (e && before < e.need && G.has(id) >= e.need && !E.quiet) pending.push(e);
+    return r;
+  };
+  setInterval(() => {
+    if (!pending.length || G.fast) { if (G.fast) pending.length = 0; return; }
+    if (!Field.map || G.busy || (G.modals && G.modals.length) || (typeof B !== 'undefined' && B.active)) return;
+    const e = pending.shift(); if (!E.forItem(e.item) || G.has(e.item) < e.need) return;
+    G.audio.sfx('quest'); UI.toast(E.doneText(e), 6000);
+  }, 300);
+
+  // picking one up says the count; the last one of a set says where to go (with the chime)
+  Field.pickup = function (th) {
+    const d = th.def, n = d.n || 1, it = G.D.items[d.item], e = E.forItem(d.item), before = G.has(d.item);
+    G.setFlag('x.' + th.key); E.quiet = true; try { G.give(d.item, n); } finally { E.quiet = false; }
+    const got = 'Got ' + it.name + (n > 1 ? ' ×' + n : '');
+    if (e && before < e.need && G.has(d.item) >= e.need) { G.audio.sfx('quest'); UI.toast(got + '. ' + E.doneText(e), 6000); }
+    else { G.audio.sfx('item'); UI.toast(got + (e && G.has(d.item) < e.need ? ' (' + G.has(d.item) + ' of ' + e.need + ')' : '')); }
+  };
+
+  // a soft glint on things lying about to be picked up: every couple of seconds, each on its own beat, a small
+  // four-pointed star swells and fades over it
+  const at0 = Field.afterThings;
+  Field.afterThings = function (c, cx, cy) {
+    if (at0) at0.apply(this, arguments);
+    const m = Field.map; if (!m || G.opts.sparkle === false) return;
+    const t = G.time || performance.now();
+    for (const th of m.things) {
+      if (th.def.type !== 'pickup' || !Field.visible(th)) continue;
+      const seed = (th.x * 7919 + th.y * 104729) % 1000, ph = ((t + seed * 2.3) % 2600) / 2600;
+      if (ph > 0.28) continue;
+      const k = Math.sin(ph / 0.28 * Math.PI), x = Math.round(th.x * 16 - cx) + 4 + (seed % 9), y = Math.round(th.y * 16 - cy) + 2 + (seed % 5), r = 1 + k * 3.2;
+      c.save(); c.globalAlpha = 0.35 + k * 0.6; c.fillStyle = '#fff6c8';
+      c.beginPath(); c.moveTo(x, y - r); c.lineTo(x + r * 0.28, y - r * 0.28); c.lineTo(x + r, y); c.lineTo(x + r * 0.28, y + r * 0.28);
+      c.lineTo(x, y + r); c.lineTo(x - r * 0.28, y + r * 0.28); c.lineTo(x - r, y); c.lineTo(x - r * 0.28, y - r * 0.28); c.closePath(); c.fill();
+      c.fillStyle = '#ffffff'; c.fillRect(x - 0.5, y - 0.5, 1, 1); c.restore();
+    }
+  };
+
+  // who on a map has a quest mark over their head (people only; signs keep theirs to the field)
+  E.marks = function (mid) {
+    const M = G.D.maps[mid]; if (!M) return [];
+    const out = [];
+    for (const [ch, d] of Object.entries(M.things || {})) {
+      if (!d || d.type !== 'npc' || (d.if && !G.cond(d.if))) continue;
+      const k = Field.questMark({ def: d, key: mid + '.' + ch }); if (k) out.push({ ch, kind: k });
+    }
+    return out;
+  };
 })();
 
 /* ===== src/main.js ===== */

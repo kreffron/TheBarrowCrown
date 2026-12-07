@@ -165,6 +165,17 @@
       else { c.fillStyle = '#2a2230'; c.beginPath(); c.moveTo(px, py - 4); c.lineTo(px + 3.5, py + 2.5); c.lineTo(px - 3.5, py + 2.5); c.closePath(); c.fill(); c.fillStyle = PAPER; c.fillRect(px - 1, py, 2, 2.5);
         lab(c, been ? nameOf(e.to) : '?', px, py - 9, '#2a2230', 9); }
     }
+    // someone with a quest mark over their head: the same mark here, and on the door of any room with one inside
+    if (G.errands) {
+      const badge = (px, py, kind) => { c.fillStyle = kind === 'main' ? '#e0a818' : '#2f78c8'; c.strokeStyle = '#2a1a10'; c.lineWidth = 1; c.beginPath(); c.arc(px, py, 5, 0, 7); c.fill(); c.stroke();
+        c.fillStyle = '#fffaf0'; c.fillRect(px - 0.9, py - 3.2, 1.8, 4); c.fillRect(px - 0.9, py + 1.6, 1.8, 1.6); };
+      for (const th of m.things) if (th.def.type === 'npc' && seen(th.x, th.y) && Field.visible(th)) { const k = Field.questMark(th); if (k) badge(ox + (th.x + 0.5) * cell + 6, oy + (th.y + 0.5) * cell - 7, k); }
+      const doors = new Set();
+      for (const th of m.things) if (th.def.type === 'warp' && th.def.to && th.def.to !== m.id && seen(th.x, th.y) && !doors.has(th.def.to)) {
+        const inside = G.errands.marks(th.def.to); if (!inside.length) continue; doors.add(th.def.to);
+        badge(ox + (th.x + 0.5) * cell + 9, oy + (th.y + 0.5) * cell + 3, inside.some(q => q.kind === 'main') ? 'main' : 'side');
+      }
+    }
     // the party: the heroes as tiny miniatures where they stand, on an inked ground shadow
     const p = Field.p, px = ox + (p.x + 0.5) * cell, py = oy + (p.y + 0.5) * cell;
     const ids = G.S.party.map(mm => (G.D.classes[mm.id] && G.D.classes[mm.id].sprite) || mm.id), n4 = ids.length;
@@ -440,7 +451,7 @@
       Menu.pane('<canvas class="mapcv" width="' + W + '" height="' + H + '"></canvas>');
       const cv = Menu.paneEl.querySelector('canvas'), draw = v === 0 ? Menu.drawArea : Menu.drawRegion; draw(cv);
       clearInterval(timer); if (v !== 0) timer = setInterval(() => { if (cv.isConnected) draw(cv); else clearInterval(timer); }, 120);
-      Menu.desc(v === 0 ? 'Red arrows: the ways out. + Maren prays here, ♪ Finch plays here (faded until you rest); a rod marks a fishing spot, a die a table for Bones.' : Menu.regionSummary());
+      Menu.desc(v === 0 ? 'Red arrows: the ways out. + Maren prays here, ♪ Finch plays here (faded until you rest); a rod marks a fishing spot, a die a table for Bones; a ! someone with something for you (or a door with them inside).' : Menu.regionSummary());
     };
     for (;;) {
       show(view);

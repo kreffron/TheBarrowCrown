@@ -39,6 +39,9 @@ html, body { margin: 0; height: 100%; background: #07060b; color: #f4f1e6; overf
 .toasts { position: absolute; top: 5rem; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 2rem; pointer-events: none; z-index: 30; }
 .toast { background: rgba(16, 20, 46, .93); border: 1rem solid #f4f1e6; border-radius: 3rem; padding: 1rem 8rem; transition: opacity .45s; }
 .toast.out { opacity: 0; }
+.toast.long { border-color: #e8c14a; max-width: 230rem; }
+.qcount { margin-top: 4rem; padding: 3rem 5rem; border-left: 2rem solid #e8c14a; background: rgba(232,193,74,.08); line-height: 1.35; }
+body.nb .qcount { border-left-color: #8a3a1a; background: rgba(138,58,26,.06); }
 .bark { position: absolute; left: 50%; bottom: 14rem; transform: translateX(-50%); max-width: 300rem; z-index: 30; pointer-events: none;
   background: rgba(16, 14, 24, .88); border: 1rem solid #8a7a6a; border-radius: 4rem; padding: 3rem 8rem; font-size: 8.5rem; line-height: 1.35; transition: opacity .45s; }
 .bark.out { opacity: 0; }

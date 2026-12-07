@@ -215,7 +215,7 @@ Field.openChest = async function (th) {
   await UI.say(null, 'Found ' + got.join(', ') + '.');
   if (d.script) await G.run(d.script, { thing: th });
 };
-Field.pickup = function (th) {
+Field.pickup = function (th) {                 // replaced in errands.js, which adds the count toward a quest
   const d = th.def; G.setFlag('x.' + th.key); G.give(d.item, d.n || 1); G.audio.sfx('item');
   UI.toast('Got ' + G.D.items[d.item].name + ((d.n || 1) > 1 ? ' ×' + d.n : ''));
 };
