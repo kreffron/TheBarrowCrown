@@ -93,7 +93,8 @@
     const M = G.D.maps[mid]; if (!M) return [];
     const out = [];
     for (const [ch, d] of Object.entries(M.things || {})) {
-      if (!d || d.type !== 'npc' || (d.if && !G.cond(d.if))) continue;
+      // the same rules as Field.visible: shown by 'if', gone by 'unless' or once taken away (x. flag)
+      if (!d || d.type !== 'npc' || (d.if && !G.cond(d.if)) || (d.unless && G.cond(d.unless)) || G.flag('x.' + mid + '.' + ch)) continue;
       const k = Field.questMark({ def: d, key: mid + '.' + ch }); if (k) out.push({ ch, kind: k });
     }
     return out;
